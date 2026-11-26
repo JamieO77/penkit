@@ -52,6 +52,7 @@ public sealed class TroubleshootPage : ContentControl
     readonly TextBlock _upStatus = UI.T("", 11.5, UI.B("TextDim"), mono: true);
     List<Upgrade> _ups = [];
     string _lastReport = "";
+    bool _scanning, _checkingUpgrades, _upgrading;
 
     public TroubleshootPage()
     {
@@ -133,6 +134,8 @@ public sealed class TroubleshootPage : ContentControl
 
     async Task Scan()
     {
+        if (_scanning) return; _scanning = true;
+        try {
         _cards.Children.Clear(); _issues.Children.Clear(); _errors.Children.Clear();
         _healthSummary.Text = "Scanning event logs, disks, devices and services…";
         var j = await Shell.PowerShellJson(HealthScript);
@@ -196,6 +199,7 @@ public sealed class TroubleshootPage : ContentControl
             }
         if (_errors.Children.Count == 0) _errors.Children.Add(UI.T("No errors or warnings logged in the last 7 days.", 12, UI.Ok));
         _lastReport = rep.ToString();
+        } finally { _scanning = false; }
     }
 
     void Stat(string label, string value, System.Windows.Media.Brush color) =>
@@ -203,6 +207,8 @@ public sealed class TroubleshootPage : ContentControl
 
     async Task CheckUpgrades()
     {
+        if (_checkingUpgrades) return; _checkingUpgrades = true;
+        try {
         _upgrades.Children.Clear();
         if (!Installed.WingetAvailable()) { _upStatus.Text = "winget not available on this PC"; return; }
         _upStatus.Text = "asking winget…";
@@ -217,6 +223,7 @@ public sealed class TroubleshootPage : ContentControl
             u.PropertyChanged += (_, _) => UI.RunUi(() => cb.IsChecked = u.Selected);
             _upgrades.Children.Add(cb);
         }
+        } finally { _checkingUpgrades = false; }
     }
 
     static List<Upgrade> ParseTable(string o)
@@ -241,12 +248,15 @@ public sealed class TroubleshootPage : ContentControl
 
     async Task RunUpgrades()
     {
+        if (_upgrading) return; _upgrading = true;
+        try {
         foreach (var u in _ups.Where(u => u.Selected).ToList())
         {
             Log.Write($"=== Updating {u.Name} {u.Version} → {u.Available}");
             var code = await Shell.Run("winget", $"upgrade --id {u.Id} -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity");
             Log.Write($"=== {u.Name}: exit {code}");
         }
+        } finally { _upgrading = false; }
         await CheckUpgrades();
     }
 

@@ -78,6 +78,7 @@ public sealed class Tweak : Observable
     bool _sel; string _state = "";
     public bool Selected { get => _sel; set => Set(ref _sel, value); }
     public string State { get => _state; set => Set(ref _state, value); }
+    public long Bytes { get; set; }  // cleaner: measured reclaimable bytes
 }
 
 /// <summary>Data-driven page for Sys Optimizer (config\tweaks.json) and Sys Cleaner (config\cleanup.json).</summary>
@@ -95,7 +96,8 @@ public class TweaksPage : ContentControl
     {
         _mode = mode;
         _items = TweakFile.Load(mode == Mode.Optimizer ? "tweaks.txt" : "cleanup.txt").Tweaks;
-        foreach (var t in _items) t.Selected = t.Default;
+        // Nothing pre-selected — the user ticks exactly what they want (Cleaner especially must not run unticked items).
+        foreach (var t in _items) { t.Selected = false; t.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Tweak.Selected)) UpdateSummary(); }; }
 
         _run = UI.Btn(mode == Mode.Optimizer ? "Apply selected" : "Clean selected", () => _ = Run(), primary: true);
         var root = new StackPanel();
@@ -142,7 +144,7 @@ public class TweaksPage : ContentControl
         if (_mode == Mode.Optimizer && !string.IsNullOrWhiteSpace(t.Revert))
         {
             var rv = new Button { Content = "revert", Padding = new Thickness(6, 1, 6, 1), FontSize = 10, Margin = new Thickness(8, 0, 0, 0) };
-            rv.Click += async (_, _) => { if (_busy) return; Log.Write($"Reverting: {t.Name}"); await Shell.PowerShellLogged(t.Revert); await Check(); };
+            rv.Click += async (_, _) => { if (_busy) return; _busy = true; try { Log.Write($"Reverting: {t.Name}"); await Shell.PowerShellLogged(t.Revert); } finally { _busy = false; } await Check(); };
             right.Children.Add(rv);
         }
         var d = new DockPanel { Margin = new Thickness(0, 5, 0, 5) };
@@ -170,15 +172,30 @@ public class TweaksPage : ContentControl
             }
             else
             {
-                long.TryParse(v.Split('\n').LastOrDefault()?.Trim(), out var bytes);
-                total += bytes;
-                t.State = string.IsNullOrWhiteSpace(t.Check) ? "" : Size(bytes);
+                if (long.TryParse(v.Split('\n').LastOrDefault()?.Trim(), out var bytes))
+                { total += bytes; t.Bytes = bytes; t.State = string.IsNullOrWhiteSpace(t.Check) ? "" : Size(bytes); }
+                else { t.Bytes = 0; t.State = string.IsNullOrWhiteSpace(t.Check) ? "" : "— (measured on run)"; }
             }
         }
-        _summary.Text = _mode == Mode.Optimizer
-            ? $"{_items.Count} tweaks · {applied} already applied"
-            : $"{_items.Count} targets · about {Size(total)} reclaimable";
+        _applied = applied; _total = total;
+        UpdateSummary();
     }
+
+    int _applied; long _total;
+    void UpdateSummary() => UI.RunUi(() =>
+    {
+        if (_mode == Mode.Optimizer)
+        {
+            var sel = _items.Count(t => t.Selected);
+            _summary.Text = $"{_items.Count} tweaks · {_applied} already applied · {sel} selected";
+        }
+        else
+        {
+            var selItems = _items.Where(t => t.Selected).ToList();
+            var selBytes = selItems.Sum(t => t.Bytes);
+            _summary.Text = $"{_items.Count} targets · about {Size(_total)} reclaimable in total · {selItems.Count} selected ≈ {Size(selBytes)}";
+        }
+    });
 
     public static string Size(long b) => b switch
     {
@@ -192,8 +209,8 @@ public class TweaksPage : ContentControl
     {
         var sel = _items.Where(t => t.Selected && !string.IsNullOrWhiteSpace(t.Apply)).ToList();
         if (sel.Count == 0 || _busy) return;
-        var risky = sel.Where(t => t.Risk == "high").Select(t => "• " + t.Name).ToList();
-        if (risky.Count > 0 && MessageBox.Show("These are marked HIGH risk:\n\n" + string.Join("\n", risky) + "\n\nContinue?", "PenKit", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        var risky = sel.Where(t => t.Risk is "high" or "medium").Select(t => $"• {t.Name} [{t.Risk.ToUpperInvariant()}]").ToList();
+        if (risky.Count > 0 && MessageBox.Show("These can delete data or change system behaviour:\n\n" + string.Join("\n", risky) + "\n\nContinue?", "PenKit", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
 
         _busy = true; _run.IsEnabled = false;

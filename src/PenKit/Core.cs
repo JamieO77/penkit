@@ -70,6 +70,8 @@ public static class Shell
             if (quiet || string.IsNullOrWhiteSpace(e.Data)) return;
             var t = e.Data.Trim();
             if (t.Length > 1 && t.All(c => "-\\|/ █▒░".Contains(c))) return; // spinner noise from winget
+            // PowerShell serializes its information/progress streams as CLIXML on stderr — drop that noise
+            if (t.StartsWith("#< CLIXML") || t.StartsWith("<Objs ") || t.StartsWith("<Obj ") || (t.StartsWith("<") && t.Contains("schemas.microsoft.com/powershell"))) return;
             Log.Write("  " + t);
         }
         p.OutputDataReceived += OnData;
@@ -91,9 +93,12 @@ public static class Shell
             StandardOutputEncoding = Encoding.UTF8,
         };
         using var p = Process.Start(psi)!;
-        var o = await p.StandardOutput.ReadToEndAsync();
+        // Read both streams concurrently — if stderr fills its pipe while we only read stdout, the child blocks and we deadlock.
+        var outTask = p.StandardOutput.ReadToEndAsync();
+        var errTask = p.StandardError.ReadToEndAsync();
+        await Task.WhenAll(outTask, errTask);
         await p.WaitForExitAsync();
-        return o;
+        return outTask.Result;
     }
 
     /// <summary>Helpers available to every config script (tweaks, cleanup, security checks).</summary>

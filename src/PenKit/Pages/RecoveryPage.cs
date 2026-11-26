@@ -33,14 +33,43 @@ public sealed class RecoveryPage : ContentControl
 
         root.Children.Add(UI.Tabs(
             ("Local accounts", () => UI.Scroll(UI.Col(
+                CreateAccountCard(),
+                new Border { Height = 14 },
                 UI.T("Local user accounts on this PC", 15, bold: true),
-                UI.T("Reset a password or enable an account when you're locked out. Changes apply to local accounts only, not Microsoft/work accounts.", 11.5, UI.B("TextDim"), wrap: true),
+                UI.T("Reset a password or enable an account when you're locked out. Changes apply to local accounts only, not Microsoft/work accounts. PenKit resets and manages accounts — it does not read or recover existing passwords.", 11.5, UI.B("TextDim"), wrap: true),
                 new Border { Height = 12 }, _accounts))),
             ("Keys & drivers", () => UI.Scroll(KeysTab())),
             ("Restore points", () => UI.Scroll(RestoreTab())),
             ("Boot & recovery", () => UI.Scroll(BootTab()))));
         Content = new Border { Padding = new Thickness(28, 22, 16, 10), Child = root };
         _ = LoadAccounts();
+    }
+
+    UIElement CreateAccountCard()
+    {
+        var user = new TextBox(); var pw = new PasswordBox(); var admin = new CheckBox { Content = "Administrator", IsChecked = true, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        foreach (var b in new Control[] { user, pw }) { b.Background = UI.B("Panel2"); b.Foreground = UI.B("Text"); b.BorderBrush = UI.B("Line"); b.FontFamily = UI.Mono; b.FontSize = 12.5; b.Padding = new Thickness(8, 6, 8, 6); b.Width = 190; }
+        user.Text = "support";
+        var create = UI.Btn("Create account", () =>
+        {
+            var u = user.Text.Trim();
+            if (u.Length == 0) return;
+            if (pw.Password.Length < 4) { MessageBox.Show("Give the account a password (at least 4 characters).", "PenKit"); return; }
+            var isAdmin = admin.IsChecked == true;
+            if (MessageBox.Show($"Create local {(isAdmin ? "ADMIN" : "standard")} account '{u}' on this PC?", "PenKit", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            Log.Write($"Creating {(isAdmin ? "admin" : "standard")} account {u}");
+            var grp = isAdmin ? "Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $u -ErrorAction SilentlyContinue;" : "";
+            _ = Shell.PowerShellLogged($"$u='{u.Replace("'", "''")}'; $p=ConvertTo-SecureString '{pw.Password.Replace("'", "''")}' -AsPlainText -Force; New-LocalUser -Name $u -Password $p -FullName $u -Description 'PenKit support account' -ErrorAction Stop | Out-Null; {grp} \"account $u created\"")
+                .ContinueWith(_ => UI.RunUi(() => { pw.Clear(); _ = LoadAccounts(); }));
+        }, primary: true);
+        return UI.Card(UI.Col(
+            UI.T("Create a support account", 14, bold: true),
+            UI.T("A spare local admin you can sign in with if your main account is locked out. Create it on a PC you own, note the password, and remove it when done.", 11.5, UI.B("TextDim"), wrap: true),
+            new Border { Height = 10 },
+            UI.Row(UI.Col(UI.Label("Username"), new Border { Height = 4 }, user).M(0, 0, 14, 0),
+                   UI.Col(UI.Label("Password"), new Border { Height = 4 }, pw).M(0, 0, 14, 0),
+                   UI.Col(UI.Label("Type"), new Border { Height = 4 }, admin).M(0, 0, 14, 0),
+                   create)));
     }
 
     async Task LoadAccounts()

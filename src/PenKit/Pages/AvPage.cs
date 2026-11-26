@@ -31,6 +31,7 @@ public sealed class AvPage : ContentControl
     readonly WrapPanel _cards = new();
     readonly StackPanel _products = new();
     readonly StackPanel _threats = new();
+    bool _busy;
 
     public AvPage()
     {
@@ -52,8 +53,10 @@ public sealed class AvPage : ContentControl
 
     async Task Run(string script, string what)
     {
-        Log.Write($"=== AV: {what}");
-        await Shell.PowerShellLogged(script + "; 'done'");
+        if (_busy) { MessageBox.Show("A scan or update is already running.", "PenKit"); return; }
+        _busy = true;
+        try { Log.Write($"=== AV: {what}"); await Shell.PowerShellLogged(script + "; 'done'"); }
+        finally { _busy = false; }
         await Load();
     }
 

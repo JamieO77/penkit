@@ -149,7 +149,12 @@ Get-LocalUser | Where-Object { $_.SID -like '*-501' } | Disable-LocalUser
 $a = Get-LocalUser | Where-Object { $_.SID -like '*-500' }
 if ($a.Enabled) { "FAIL|$($a.Name) enabled" } else { 'PASS|built-in Administrator disabled' }
 --fix
-Get-LocalUser | Where-Object { $_.SID -like '*-500' } | Disable-LocalUser
+$a = Get-LocalUser | Where-Object { $_.SID -like '*-500' }
+$admins = @(Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction SilentlyContinue | Where-Object { $_.ObjectClass -eq 'User' })
+$enabledAdmins = @($admins | ForEach-Object { try { if ((Get-LocalUser ($_.Name -split '\\')[-1] -ErrorAction Stop).Enabled) { $_ } } catch { $_ } })
+if ($a.Name -ieq $env:USERNAME) { 'SKIPPED: that is the account PenKit is running as' }
+elseif ($enabledAdmins.Count -le 1) { 'SKIPPED: it is the only enabled admin - create another admin first (Recovery > Create support account)' }
+else { $a | Disable-LocalUser; 'built-in Administrator disabled' }
 
 @@ id=admins; area=Accounts & access; name=Few administrators, not used day-to-day; severity=medium; CE=User access control; ISO=A.8.2; PCI=7.2.1
 @desc Cyber Essentials expects admin accounts only for admin tasks, with a standard account for email and browsing.

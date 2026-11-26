@@ -328,6 +328,12 @@ public sealed class BrowsersPage : ContentControl
                 exts.AddRange(ReadExtensions(browser, path));
             }
         });
+        if (all.Count == 0 && exts.Count == 0)
+        {
+            MessageBox.Show("No browser bookmarks or extensions found on this PC — nothing captured. Your existing pen data was left untouched.", "PenKit");
+            Log.Write("Capture found nothing; pen data left as-is");
+            return;
+        }
         File.WriteAllText(BookmarksFile, JsonSerializer.Serialize(all, Json.Opts));
         File.WriteAllText(ExtFile, JsonSerializer.Serialize(exts, Json.Opts));
         Log.Write($"Captured {all.Count} bookmarks and {exts.Count} extensions");
@@ -471,7 +477,8 @@ public sealed class BrowsersPage : ContentControl
 
         var doc = new JsonObject { ["roots"] = new JsonObject { ["bookmark_bar"] = bar, ["other"] = other, ["synced"] = synced }, ["version"] = 1 };
         var file = Path.Combine(profilePath, "Bookmarks");
-        if (File.Exists(file)) File.Copy(file, file + ".penkit-backup", true);
+        // Keep the FIRST backup (the user's own bookmarks); don't overwrite it with a later restore's output.
+        if (File.Exists(file) && !File.Exists(file + ".penkit-backup")) File.Copy(file, file + ".penkit-backup");
         File.WriteAllText(file, doc.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         File.Delete(Path.Combine(profilePath, "Bookmarks.bak"));
         Log.Write($"Wrote {_bookmarks.Count} bookmarks into {browser} {Path.GetFileName(profilePath)} (backup kept). If browser sync is on, it may merge with your cloud bookmarks.");
@@ -535,8 +542,9 @@ public sealed class BrowsersPage : ContentControl
         var b = Browsers.All.First(x => x.Name == browser);
         var update = browser == "Edge" ? "https://edge.microsoft.com/extensionwebstorebase/v1/crx" : "https://clients2.google.com/service/update2/crx";
         using var key = Registry.LocalMachine.CreateSubKey(b.Policy + @"\ExtensionInstallForcelist");
-        var n = key.GetValueNames().Length;
         var existing = key.GetValueNames().Select(v => key.GetValue(v)?.ToString() ?? "").ToHashSet();
+        // Next free numeric index = max existing + 1 (names needn't be contiguous), so we never overwrite an entry.
+        var n = key.GetValueNames().Select(v => int.TryParse(v, out var i) ? i : 0).DefaultIfEmpty(0).Max();
         foreach (var e in exts)
         {
             var val = $"{e.Id};{update}";

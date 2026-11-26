@@ -19,6 +19,7 @@ public sealed class SecDistroPage : ContentControl
     readonly ComboBox _ram = new();
     readonly CheckBox _persist = new() { Content = "Attach a 20 GB persistent work disk", IsChecked = false, Margin = new Thickness(0, 8, 0, 0) };
     Process? _running;
+    bool _booting;
 
     static readonly (string Name, string Url)[] Suggested =
     [
@@ -81,8 +82,9 @@ public sealed class SecDistroPage : ContentControl
         var iso = _iso.SelectedItem as string ?? "";
         var isoPath = Path.Combine(IsoDir, iso);
         if (!File.Exists(isoPath)) { MessageBox.Show("Put an .iso in vm\\iso and press Rescan ISOs.", "PenKit"); return; }
-        if (_running is { HasExited: false }) { MessageBox.Show("A distro is already running.", "PenKit"); return; }
-
+        if (_running is { HasExited: false } || _booting) { MessageBox.Show("A distro is already running or starting.", "PenKit"); return; }
+        _booting = true;
+        try {
         int mb = _ram.SelectedIndex switch { 0 => 2048, 2 => 8192, _ => 4096 };
         var persist = "";
         if (_persist.IsChecked == true)
@@ -98,6 +100,7 @@ public sealed class SecDistroPage : ContentControl
         _running = new Process { StartInfo = new ProcessStartInfo(Qemu, args) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(Qemu)! }, EnableRaisingEvents = true };
         _running.Exited += (_, _) => Log.Write($"{iso} window closed");
         try { _running.Start(); } catch (Exception ex) { Log.Write("boot failed: " + ex.Message); }
+        } finally { _booting = false; }
     }
 
     UIElement Downloads()

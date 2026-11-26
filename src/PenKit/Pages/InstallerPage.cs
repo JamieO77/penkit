@@ -108,10 +108,14 @@ public sealed class InstallerPage : ContentControl
         _summary.Text = "Checking what's already installed…";
         var names = await Task.Run(Installed.RegistryNames);
         var ids = Installed.WingetAvailable() ? await Installed.WingetIds() : [];
-        // winget export misses some apps (e.g. self-updating browsers), so also match the uninstall-registry display name
+        // winget export misses some apps (e.g. self-updating browsers), so also match the uninstall-registry display name.
+        // Match the whole name or a name followed by a boundary, so "Git" doesn't match "GitHub Desktop".
+        bool NameInstalled(string name) => names.Any(n =>
+            n.Equals(name, StringComparison.OrdinalIgnoreCase) ||
+            n.StartsWith(name + " ", StringComparison.OrdinalIgnoreCase) ||
+            n.StartsWith(name + " (", StringComparison.OrdinalIgnoreCase));
         foreach (var a in All)
-            a.Installed = (a.Source == "winget" && ids.Contains(a.Id))
-                || names.Any(n => n.StartsWith(a.Name, StringComparison.OrdinalIgnoreCase));
+            a.Installed = (a.Source == "winget" && ids.Contains(a.Id)) || NameInstalled(a.Name);
         UpdateSummary();
     }
 

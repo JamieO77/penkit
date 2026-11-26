@@ -14,6 +14,7 @@ public sealed class RegistryPage : ContentControl
     readonly StackPanel _backups = new();
     readonly TextBox _path = new();
     readonly StackPanel _editor = new();
+    string _loadedPath = "";  // the key actually loaded in the editor (edits/deletes target this, not the live text box)
 
     public RegistryPage()
     {
@@ -110,9 +111,11 @@ public sealed class RegistryPage : ContentControl
     void CleanKey(string name, string key)
     {
         Directory.CreateDirectory(BackupDir);
-        var bak = Path.Combine(BackupDir, $"clean-{name.Replace(' ', '_')}-{Stamp}.reg");
+        var safe = string.Concat(name.Split(Path.GetInvalidFileNameChars())).Replace(' ', '_');
+        var bak = Path.Combine(BackupDir, $"clean-{safe}-{Stamp}.reg");
         Log.Write($"Registry clean: {name}");
-        _ = Shell.Run("cmd.exe", $"/c reg export \"{key}\" \"{bak}\" /y & reg delete \"{key}\" /f & reg add \"{key}\" /f");
+        // Only delete if the backup export succeeded (&&, not &), so we never wipe a key we failed to back up.
+        _ = Shell.Run("cmd.exe", $"/c reg export \"{key}\" \"{bak}\" /y && (reg delete \"{key}\" /f & reg add \"{key}\" /f) || echo BACKUP FAILED - key left untouched");
     }
 
     // ---------- Editor ----------
@@ -152,6 +155,7 @@ public sealed class RegistryPage : ContentControl
             """);
         _editor.Children.Clear();
         if (j is not { } r || r.Str("error") != "") { _editor.Children.Add(UI.T("Key not found or unreadable: " + path, 12, UI.Bad)); return; }
+        _loadedPath = path;
 
         if (r.TryGetProperty("subs", out var subs) && subs.GetArrayLength() > 0)
         {
@@ -185,7 +189,11 @@ public sealed class RegistryPage : ContentControl
             g.Children.Add(UI.T(nm == "" ? "(Default)" : nm, 12.5, mono: true));
             var t = UI.Badge(ty, UI.Info); Grid.SetColumn(t, 1); g.Children.Add(t);
             var dt = UI.T(da, 12, UI.Lighten(UI.Info, 0.3), mono: true); dt.TextTrimming = System.Windows.TextTrimming.CharacterEllipsis; Grid.SetColumn(dt, 2); g.Children.Add(dt);
-            var btns2 = UI.Row(SmallBtn("edit", () => EditValue(nm, ty, da)), SmallBtn("del", () => DeleteValue(nm))); Grid.SetColumn(btns2, 3); g.Children.Add(btns2);
+            // Only String/ExpandString/DWord/QWord edit safely as text; binary/multi-string would be corrupted, so offer delete only.
+            var editable = ty is "String" or "ExpandString" or "DWord" or "QWord";
+            var btns2 = editable ? UI.Row(SmallBtn("edit", () => EditValue(nm, ty, da)), SmallBtn("del", () => DeleteValue(nm)))
+                                 : UI.Row(UI.Badge("edit in regedit", UI.Dim), SmallBtn("del", () => DeleteValue(nm)));
+            Grid.SetColumn(btns2, 3); g.Children.Add(btns2);
             vc.Children.Add(g);
         }
         _editor.Children.Add(UI.Card(vc));
@@ -197,23 +205,28 @@ public sealed class RegistryPage : ContentControl
     {
         var dlg = new RegValueDialog(name, type, data);
         if (dlg.ShowDialog() != true) return;
-        var ps = ToPsPath(_path.Text.Trim());
+        // Edits target the key that was LOADED, not whatever is currently typed in the path box.
+        var keyPath = name == null ? _path.Text.Trim() : _loadedPath;
+        var ps = ToPsPath(keyPath);
         var n = dlg.ValName.Replace("'", "''"); var d = dlg.ValData.Replace("'", "''");
+        bool NumOk(out long val) { var ok = long.TryParse(dlg.ValData.Trim(), System.Globalization.NumberStyles.Integer, null, out val) || (dlg.ValData.Trim().StartsWith("0x") && long.TryParse(dlg.ValData.Trim()[2..], System.Globalization.NumberStyles.HexNumber, null, out val)); return ok; }
+        if (dlg.ValType is "DWord" or "QWord" && !NumOk(out _)) { MessageBox.Show($"'{dlg.ValData}' isn't a valid number for a {dlg.ValType}.", "PenKit"); return; }
         string script = dlg.ValType switch
         {
-            "DWord" => $"New-ItemProperty -LiteralPath '{ps}' -Name '{n}' -PropertyType DWord -Value {(long.TryParse(dlg.ValData, out var dw) ? dw : 0)} -Force | Out-Null; 'set'",
-            "QWord" => $"New-ItemProperty -LiteralPath '{ps}' -Name '{n}' -PropertyType QWord -Value {(long.TryParse(dlg.ValData, out var qw) ? qw : 0)} -Force | Out-Null; 'set'",
+            "DWord" => $"New-ItemProperty -LiteralPath '{ps}' -Name '{n}' -PropertyType DWord -Value {(NumOk(out var dw) ? dw : 0)} -Force | Out-Null; 'set'",
+            "QWord" => $"New-ItemProperty -LiteralPath '{ps}' -Name '{n}' -PropertyType QWord -Value {(NumOk(out var qw) ? qw : 0)} -Force | Out-Null; 'set'",
+            "ExpandString" => $"New-ItemProperty -LiteralPath '{ps}' -Name '{n}' -PropertyType ExpandString -Value '{d}' -Force | Out-Null; 'set'",
             _ => $"New-ItemProperty -LiteralPath '{ps}' -Name '{n}' -PropertyType String -Value '{d}' -Force | Out-Null; 'set'",
         };
-        Log.Write($"Registry set: {_path.Text}\\{dlg.ValName} = {dlg.ValData}");
+        Log.Write($"Registry set: {keyPath}\\{dlg.ValName} = {dlg.ValData}");
         _ = Shell.PowerShellLogged(script).ContinueWith(_ => UI.RunUi(LoadKey));
     }
 
     void DeleteValue(string name)
     {
-        if (MessageBox.Show($"Delete value '{(name == "" ? "(Default)" : name)}'?", "PenKit", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-        var ps = ToPsPath(_path.Text.Trim());
-        Log.Write($"Registry delete value: {_path.Text}\\{name}");
+        if (MessageBox.Show($"Delete value '{(name == "" ? "(Default)" : name)}' from\n{_loadedPath}?", "PenKit", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        var ps = ToPsPath(_loadedPath);
+        Log.Write($"Registry delete value: {_loadedPath}\\{name}");
         _ = Shell.PowerShellLogged($"Remove-ItemProperty -LiteralPath '{ps}' -Name '{name.Replace("'", "''")}' -Force; 'deleted'").ContinueWith(_ => UI.RunUi(LoadKey));
     }
 

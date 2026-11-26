@@ -49,7 +49,8 @@ Start-Service wuauserv,bits -ErrorAction SilentlyContinue
 --check
 DirSize @("$env:windir\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache")
 --apply
-Delete-DeliveryOptimizationCache -Force -ErrorAction SilentlyContinue
+try { Delete-DeliveryOptimizationCache -Force -InformationAction SilentlyContinue -ErrorAction SilentlyContinue *>$null } catch {}
+'delivery optimization cache cleared'
 
 @@ id=dumps; group=Windows; name=Crash dumps and error reports; risk=low; default=true
 @desc Memory dumps, minidumps and Windows Error Reporting queues. Keep if you're debugging a crash.
@@ -90,8 +91,8 @@ DirSize @("$env:LOCALAPPDATA\npm-cache","$env:APPDATA\npm-cache","$env:LOCALAPPD
 --apply
 Wipe @("$env:LOCALAPPDATA\npm-cache","$env:APPDATA\npm-cache","$env:LOCALAPPDATA\pip\Cache","$env:USERPROFILE\.nuget\packages","$env:USERPROFILE\.gradle\caches")
 
-@@ id=docker_prune; group=Developer caches; name=Docker unused images and build cache; risk=high; default=false
-@desc docker system prune -a: removes ALL images not used by a running container.
+@@ id=docker_prune; group=Developer caches; name=Docker: unused images, stopped containers, networks, build cache; risk=high; default=false
+@desc docker system prune -a: removes ALL stopped containers, unused networks, and every image not used by a running container, plus the build cache. Volumes are kept (see the separate volumes option).
 --check
 if (Get-Command docker -ErrorAction SilentlyContinue) { $o = (docker system df --format '{{.Reclaimable}}' 2>$null) -join ' '; $t=0; foreach($m in [regex]::Matches($o,'([\d.]+)(GB|MB|kB)')){ $t += [double]$m.Groups[1].Value * $(switch($m.Groups[2].Value){'GB'{1GB}'MB'{1MB}default{1KB}}) }; [int64]$t } else { 0 }
 --apply
@@ -100,7 +101,7 @@ docker system prune -a -f
 @@ id=docker_volumes; group=Developer caches; name=Docker unused volumes; risk=high; default=false
 @desc Removes volumes not attached to any container. Can delete database data — be sure.
 --check
-if (Get-Command docker -ErrorAction SilentlyContinue) { $o=(docker system df -v 2>$null); 0 } else { 0 }
+'?'
 --apply
 docker volume prune -f
 
@@ -109,14 +110,14 @@ docker volume prune -f
 --check
 DirSize @("$env:LOCALAPPDATA\Yarn\Cache","$env:LOCALAPPDATA\pnpm-cache","$env:LOCALAPPDATA\pnpm\store","$env:APPDATA\Composer\cache","$env:USERPROFILE\go\pkg\mod\cache","$env:USERPROFILE\.cargo\registry\cache","$env:USERPROFILE\.m2\repository")
 --apply
-Wipe @("$env:LOCALAPPDATA\Yarn\Cache","$env:LOCALAPPDATA\pnpm-cache","$env:APPDATA\Composer\cache","$env:USERPROFILE\.cargo\registry\cache")
+Wipe @("$env:LOCALAPPDATA\Yarn\Cache","$env:LOCALAPPDATA\pnpm-cache","$env:LOCALAPPDATA\pnpm\store","$env:APPDATA\Composer\cache","$env:USERPROFILE\go\pkg\mod\cache","$env:USERPROFILE\.cargo\registry\cache","$env:USERPROFILE\.m2\repository")
 
 @@ id=vs_caches; group=Developer caches; name=Visual Studio / VS Code caches; risk=low; default=false
 @desc Component Model cache, VS backups, and VS Code cached data/extensions logs.
 --check
 DirSize @("$env:LOCALAPPDATA\Microsoft\VisualStudio\*\ComponentModelCache","$env:LOCALAPPDATA\Microsoft\VSCommon","$env:APPDATA\Code\Cache","$env:APPDATA\Code\CachedData","$env:APPDATA\Code\logs")
 --apply
-Wipe @("$env:LOCALAPPDATA\Microsoft\VisualStudio\*\ComponentModelCache","$env:APPDATA\Code\Cache","$env:APPDATA\Code\CachedData","$env:APPDATA\Code\logs")
+Wipe @("$env:LOCALAPPDATA\Microsoft\VisualStudio\*\ComponentModelCache","$env:LOCALAPPDATA\Microsoft\VSCommon","$env:APPDATA\Code\Cache","$env:APPDATA\Code\CachedData","$env:APPDATA\Code\logs")
 
 @@ id=wsl_compact; group=WSL; name=Compact WSL virtual disks; risk=medium; default=false
 @desc WSL disks grow but never shrink. This shuts WSL down and compacts each distro's ext4.vhdx to reclaim freed space.
@@ -133,13 +134,14 @@ Get-ChildItem "$env:LOCALAPPDATA\Packages","$env:LOCALAPPDATA\wsl" -Recurse -Fil
 }
 'WSL disks compacted'
 
-@@ id=wsl_clean; group=WSL; name=Clear apt/dnf cache inside WSL distros; risk=low; default=false
-@desc Runs the package-manager clean inside each running-capable WSL distro.
+@@ id=wsl_clean; group=WSL; name=Clear apt/dnf package cache inside WSL distros; risk=low; default=false
+@desc Runs the package-manager cache clean inside each of your Linux distros (skips the internal docker-desktop distros). Doesn't touch your files or /tmp.
 --check
-if (Get-Command wsl -ErrorAction SilentlyContinue) { 0 } else { 0 }
+'?'
 --apply
-wsl -l -q | ForEach-Object { $d=$_.Trim(); if($d){ "cleaning $d"; wsl -d $d -u root -- sh -c 'apt-get clean 2>/dev/null; rm -rf /var/cache/apt/archives/*.deb /tmp/* 2>/dev/null; dnf clean all 2>/dev/null; true' } }
-'WSL caches cleared'
+$names = (wsl -l -q) -replace "`0","" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^docker-desktop' }
+foreach($d in $names){ "cleaning $d"; wsl -d $d -u root -- sh -c 'apt-get clean 2>/dev/null; rm -rf /var/cache/apt/archives/*.deb 2>/dev/null; dnf clean all 2>/dev/null; yum clean all 2>/dev/null; true' }
+'WSL package caches cleared'
 
 @@ id=store_cache; group=Windows; name=Microsoft Store cache; risk=low; default=false
 @desc Resets the Store download cache (wsreset).
@@ -163,6 +165,7 @@ Start-Service FontCache -ErrorAction SilentlyContinue
 DirSize @("$env:windir\Logs\CBS","$env:windir\Logs\DISM","$env:windir\Panther","$env:windir\inf\setupapi*.log","$env:windir\Logs\MoSetup")
 --apply
 Wipe @("$env:windir\Logs\CBS","$env:windir\Logs\DISM","$env:windir\Panther","$env:windir\Logs\MoSetup")
+Remove-Item "$env:windir\inf\setupapi*.log" -Force -ErrorAction SilentlyContinue
 
 @@ id=eventlogs; group=Windows; name=Clear Windows event logs; risk=medium; default=false
 @desc Clears all event logs. Do NOT do this if you're investigating a problem or keeping an audit trail.
@@ -176,22 +179,28 @@ wevtutil el | ForEach-Object { wevtutil cl "$_" 2>$null }; 'event logs cleared'
 --check
 DirSize @("$env:SystemDrive\Windows.old")
 --apply
-Start-Process cmd.exe -ArgumentList '/c takeown /f %SystemDrive%\Windows.old\* /r /d y & icacls %SystemDrive%\Windows.old\*.* /T /grant administrators:F & rd /s /q %SystemDrive%\Windows.old' -Wait -WindowStyle Hidden
-'Windows.old removed'
+if (Test-Path "$env:SystemDrive\Windows.old") {
+  Start-Process cmd.exe -ArgumentList '/c takeown /f %SystemDrive%\Windows.old\* /r /d y & icacls %SystemDrive%\Windows.old\*.* /T /grant administrators:F & rd /s /q %SystemDrive%\Windows.old' -Wait -WindowStyle Hidden
+  if (Test-Path "$env:SystemDrive\Windows.old") { 'Windows.old partially removed (some files were locked)' } else { 'Windows.old removed' }
+} else { 'no Windows.old present' }
 
-@@ id=cleanmgr_full; group=Full system; name=Deep clean (Windows Disk Cleanup, all handlers); risk=medium; default=false
-@desc Runs Windows' own cleanup across every category (updates, logs, thumbnails, delivery optimisation, old chkdsk files…). Can take a while.
+@@ id=cleanmgr_full; group=Full system; name=Deep clean (Windows Disk Cleanup); risk=medium; default=false
+@desc Runs Windows' own cleanup across system categories (updates, logs, thumbnails, delivery optimisation, old chkdsk files…). It deliberately skips your Downloads folder and the Recycle Bin. Can take a while.
 --check
-0
+'?'
 --apply
 $k='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches'
-Get-ChildItem $k | ForEach-Object { New-ItemProperty -Path $_.PSPath -Name StateFlags0099 -Value 2 -PropertyType DWord -Force | Out-Null }
+# Skip handlers that remove the user's own files (Downloads) or the recycle bin — those have their own options.
+$skip = 'DownloadsFolder','Recycle Bin'
+Get-ChildItem $k | ForEach-Object { if (($_.PSChildName) -notin $skip) { New-ItemProperty -Path $_.PSPath -Name StateFlags0099 -Value 2 -PropertyType DWord -Force | Out-Null } }
 Start-Process cleanmgr.exe -ArgumentList '/sagerun:99' -Wait
+# Clear the flags again so they don't linger in the registry.
+Get-ChildItem $k | ForEach-Object { Remove-ItemProperty -Path $_.PSPath -Name StateFlags0099 -ErrorAction SilentlyContinue }
 'deep clean finished'
 
 @@ id=reset_base; group=Full system; name=Reset component store to minimum (DISM /ResetBase); risk=high; default=false
 @desc Deepest WinSxS cleanup. All existing updates become permanent (cannot be uninstalled). Several minutes.
 --check
-0
+'?'
 --apply
 dism /Online /Cleanup-Image /StartComponentCleanup /ResetBase

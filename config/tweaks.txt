@@ -32,6 +32,7 @@ RegSet 'HKCU:\Control Panel\Desktop\WindowMetrics' 'MinAnimate' '0' 'String'
 RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAnimations' 0
 --revert
 RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting' 0
+RegSet 'HKCU:\Control Panel\Desktop' 'UserPreferencesMask' ([byte[]](0x9E,0x1E,0x07,0x80,0x12,0x00,0x00,0x00)) 'Binary'
 RegSet 'HKCU:\Control Panel\Desktop\WindowMetrics' 'MinAnimate' '1' 'String'
 RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAnimations' 1
 
@@ -199,11 +200,12 @@ RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Taskba
 RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings' 'TaskbarEndTask' 0
 
 @@ id=debloat; group=Debloat; name=Remove preinstalled junk apps; risk=medium; default=false
-@desc Removes Candy Crush-style promos, Solitaire, Clipchamp, News, Weather, Get Help, Tips, Feedback Hub, People, Maps. Reinstallable from the Store.
+@desc Removes Candy Crush-style promos, Solitaire, Clipchamp, News, Weather, Get Help, Tips, Feedback Hub, People and Maps. Only these Microsoft/OEM extras — it never touches apps you installed yourself. Reinstallable from the Store.
 --check
-Is (-not (Get-AppxPackage -AllUsers | Where-Object Name -match 'king\.com|Solitaire|Clipchamp|BingNews|BingWeather|GetHelp|Getstarted|FeedbackHub|People|WindowsMaps'))
+$pat='king\.com|Microsoft\.MicrosoftSolitaireCollection|Clipchamp|BingNews|BingWeather|GetHelp|Getstarted|Microsoft\.MicrosoftTips|FeedbackHub|Microsoft\.People|Microsoft\.WindowsMaps'
+Is (-not (Get-AppxPackage -AllUsers | Where-Object Name -match $pat))
 --apply
-$pat='king\.com|Solitaire|Clipchamp|BingNews|BingWeather|GetHelp|Getstarted|FeedbackHub|Microsoft\.People|WindowsMaps|Disney|Spotify|TikTok|Facebook'
+$pat='king\.com|Microsoft\.MicrosoftSolitaireCollection|Clipchamp|BingNews|BingWeather|GetHelp|Getstarted|Microsoft\.MicrosoftTips|FeedbackHub|Microsoft\.People|Microsoft\.WindowsMaps'
 Get-AppxPackage -AllUsers | Where-Object Name -match $pat | ForEach-Object { "removing $($_.Name)"; Remove-AppxPackage -Package $_.PackageFullName -AllUsers -ErrorAction SilentlyContinue }
 Get-AppxProvisionedPackage -Online | Where-Object DisplayName -match $pat | ForEach-Object { Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -ErrorAction SilentlyContinue | Out-Null }
 
@@ -246,7 +248,7 @@ Set-WindowsReservedStorageState -State Enabled
 @@ id=ntfs_lastaccess; group=Advanced; name=Disable NTFS last-access timestamps; risk=low; default=false
 @desc Small disk-performance win: Windows stops updating a "last accessed" time on every file read.
 --check
-Is ((fsutil behavior query disablelastaccess) -match '= 1')
+Is ((fsutil behavior query disablelastaccess) -match '=\s*[13]')
 --apply
 fsutil behavior set disablelastaccess 1
 --revert
@@ -255,7 +257,8 @@ fsutil behavior set disablelastaccess 0
 @@ id=mnu_delay; group=Advanced; name=Faster menu show delay; risk=low; default=false
 @desc Menus open with little delay instead of the default ~400 ms.
 --check
-Is ([int](RegGet 'HKCU:\Control Panel\Desktop' 'MenuShowDelay') -le 50)
+$v = RegGet 'HKCU:\Control Panel\Desktop' 'MenuShowDelay'
+Is ($v -ne $null -and [int]$v -le 50)
 --apply
 RegSet 'HKCU:\Control Panel\Desktop' 'MenuShowDelay' '20' 'String'
 --revert
@@ -335,14 +338,3 @@ Is ((RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 
 RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowSecondsInSystemClock' 1
 --revert
 RegDel 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowSecondsInSystemClock'
-
-@@ id=menu_anim; group=Advanced; name=Disable menu fade/animation; risk=low; default=false
-@desc Snappier menus without fade-in.
---check
-Is ((RegGet 'HKCU:\Control Panel\Desktop' 'UserPreferencesMask') -ne $null)
---apply
-RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ListviewAlphaSelect' 0
-RegSet 'HKCU:\Control Panel\Desktop' 'DragFullWindows' '0' 'String'
---revert
-RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ListviewAlphaSelect' 1
-RegSet 'HKCU:\Control Panel\Desktop' 'DragFullWindows' '1' 'String'

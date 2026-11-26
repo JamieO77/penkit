@@ -138,11 +138,11 @@ public sealed class BackupPage : ContentControl
             {
                 var stamp = DateTime.Now.ToString("yyyyMMdd-HHmm");
                 var sevenZip = SevenZip();
-                var paths = string.Join(" ", sel.Select(i => $"\"{i.Path}\""));
+                var paths = string.Join(" ", sel.Select(i => $"\"{i.Path.TrimEnd('\\')}\""));
                 if (sevenZip != "")
                 {
                     var outFile = Path.Combine(dest, $"{Environment.MachineName}-backup-{stamp}.7z");
-                    var pwArg = pw.Length > 0 ? $"-p{pw} -mhe=on" : "";
+                    var pwArg = pw.Length > 0 ? $"\"-p{pw}\" -mhe=on" : "";
                     Log.Write($"Archiving {sel.Count} folders → {outFile}{(pw.Length > 0 ? " (encrypted)" : "")}");
                     var code = await Shell.Run(sevenZip, $"a -t7z -mx=5 -ssw -bb0 {pwArg} \"{outFile}\" {paths}");
                     Log.Write(code == 0 ? $"Done: {outFile}" : $"7-Zip exited {code}");
@@ -157,15 +157,25 @@ public sealed class BackupPage : ContentControl
             }
             else
             {
+                // Give each source a unique, non-empty target folder so two same-named sources never mirror onto each other.
+                var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var idx = 0;
                 foreach (var it in sel)
                 {
-                    var target = Path.Combine(dest, Environment.MachineName, SafeName(it.Label));
+                    idx++;
+                    var src = it.Path.TrimEnd('\\');
+                    var baseName = SafeName(string.IsNullOrWhiteSpace(it.Label) ? src.Replace(":", "").Replace("\\", "-") : it.Label);
+                    if (baseName.Length == 0) baseName = "folder";
+                    var name = baseName; while (!used.Add(name.ToLowerInvariant())) name = $"{baseName}-{idx}";
+                    var target = Path.Combine(dest, Environment.MachineName, name);
+                    // /MIR purges the target: refuse if the destination sits inside the source, which would recurse and delete.
+                    if (Path.GetFullPath(target).StartsWith(Path.GetFullPath(src) + "\\", StringComparison.OrdinalIgnoreCase))
+                    { Log.Write($"Skipped {src}: destination is inside the source (mirror would recurse)."); continue; }
                     Directory.CreateDirectory(target);
-                    Log.Write($"Mirroring {it.Path} → {target}");
-                    // /MIR mirror, /XJ skip junctions, /R:1 /W:1 fast, /NFL /NDL quiet
-                    await Shell.Run("robocopy.exe", $"\"{it.Path}\" \"{target}\" /MIR /XJ /R:1 /W:1 /NFL /NDL /NP");
+                    Log.Write($"Mirroring {src} → {target}");
+                    await Shell.Run("robocopy.exe", $"\"{src}\" \"{target}\" /MIR /XJ /R:1 /W:1 /NFL /NDL /NP");
                 }
-                Log.Write($"Mirror finished: {sel.Count} folder(s) under {Path.Combine(dest, Environment.MachineName)}");
+                Log.Write($"Mirror finished under {Path.Combine(dest, Environment.MachineName)}");
             }
             if (MessageBox.Show("Backup finished. Open the destination?", "PenKit", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                 Process.Start("explorer.exe", dest);

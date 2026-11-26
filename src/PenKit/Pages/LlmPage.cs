@@ -114,14 +114,20 @@ public sealed class LlmPage : ContentControl
             using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
             using var s = await resp.Content.ReadAsStreamAsync();
             using var rdr = new StreamReader(s);
-            string? line; string last = "";
+            string? line; string last = ""; string? err = null;
             while ((line = await rdr.ReadLineAsync()) != null)
             {
                 if (line.Length == 0) continue;
-                try { var st = JsonDocument.Parse(line).RootElement.GetProperty("status").GetString() ?? ""; if (st != last) { UI.RunUi(() => _status.Text = "pull: " + st); last = st; } } catch { }
+                try
+                {
+                    var el = JsonDocument.Parse(line).RootElement;
+                    if (el.TryGetProperty("error", out var e)) { err = e.GetString(); break; }
+                    if (el.TryGetProperty("status", out var st) && st.GetString() is { } sv && sv != last) { UI.RunUi(() => _status.Text = "pull: " + sv); last = sv; }
+                }
+                catch { }
             }
-            _out.AppendText($"Model '{name}' ready.\r\n");
-            await Load();
+            if (err != null) { _out.AppendText($"Pull failed: {err}\r\n"); _status.Text = "pull failed"; }
+            else { _out.AppendText($"Model '{name}' ready.\r\n"); await Load(); }
         }
         catch (Exception ex) { _out.AppendText("Pull failed: " + ex.Message + "\r\n"); }
         finally { _busy = false; }
@@ -147,7 +153,13 @@ public sealed class LlmPage : ContentControl
             while ((line = await rdr.ReadLineAsync()) != null)
             {
                 if (line.Length == 0) continue;
-                try { var tok = JsonDocument.Parse(line).RootElement.GetProperty("response").GetString(); if (tok != null) UI.RunUi(() => { _out.AppendText(tok); _out.ScrollToEnd(); }); } catch { }
+                try
+                {
+                    var el = JsonDocument.Parse(line).RootElement;
+                    if (el.TryGetProperty("error", out var e)) { UI.RunUi(() => _out.AppendText($"[model error: {e.GetString()}]\r\n")); break; }
+                    if (el.TryGetProperty("response", out var rp) && rp.GetString() is { } tok) UI.RunUi(() => { _out.AppendText(tok); _out.ScrollToEnd(); });
+                }
+                catch { }
             }
             _out.AppendText("\r\n");
         }

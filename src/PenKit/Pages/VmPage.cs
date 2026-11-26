@@ -44,6 +44,7 @@ public sealed class VmPage : ContentControl
     readonly StackPanel _status = new();
     readonly WrapPanel _machines = new();
     readonly Dictionary<string, Process> _running = new();
+    readonly HashSet<string> _starting = new();
 
     static string Qemu => Pen.P("vm", "qemu", "qemu-system-x86_64.exe");
     static string QemuImg => Pen.P("vm", "qemu", "qemu-img.exe");
@@ -185,6 +186,12 @@ public sealed class VmPage : ContentControl
     async Task Start(VmMachine m, bool desktop)
     {
         if (_running.TryGetValue(m.Id, out var p) && !p.HasExited) { if (!desktop) OpenSsh(m); return; }
+        if (!_starting.Add(m.Id)) return;  // a start is already in progress for this machine
+        try { await StartCore(m, desktop); } finally { _starting.Remove(m.Id); }
+    }
+
+    async Task StartCore(VmMachine m, bool desktop)
+    {
         await EnsureKey();
         Directory.CreateDirectory(Pen.P("vm", "images"));
         if (!File.Exists(Img(m)))
