@@ -1,0 +1,98 @@
+# PenKit Sys Cleaner targets. --check prints bytes reclaimable, --apply cleans.
+
+@@ id=user_temp; group=Temporary files; name=User temp folder; risk=low; default=true
+@desc %TEMP% for the current account. Files in use are skipped.
+--check
+DirSize @($env:TEMP)
+--apply
+Wipe @($env:TEMP)
+
+@@ id=win_temp; group=Temporary files; name=Windows temp folder; risk=low; default=true
+@desc C:\Windows\Temp.
+--check
+DirSize @("$env:windir\Temp")
+--apply
+Wipe @("$env:windir\Temp")
+
+@@ id=all_users_temp; group=Temporary files; name=Temp folders of other user profiles; risk=low; default=true
+@desc AppData\Local\Temp of every other profile on this PC.
+--check
+DirSize (Get-ChildItem "$env:SystemDrive\Users" -Directory -ErrorAction SilentlyContinue | Where-Object FullName -ne $env:USERPROFILE | ForEach-Object { Join-Path $_.FullName 'AppData\Local\Temp' })
+--apply
+Wipe (Get-ChildItem "$env:SystemDrive\Users" -Directory -ErrorAction SilentlyContinue | Where-Object FullName -ne $env:USERPROFILE | ForEach-Object { Join-Path $_.FullName 'AppData\Local\Temp' })
+
+@@ id=thumbs; group=Temporary files; name=Thumbnail and icon cache; risk=low; default=false
+@desc Rebuilt automatically; fixes wrong or blank thumbnails.
+--check
+DirSize @("$env:LOCALAPPDATA\Microsoft\Windows\Explorer\thumbcache_*.db")
+--apply
+Get-ChildItem "$env:LOCALAPPDATA\Microsoft\Windows\Explorer" -Filter 'thumbcache_*.db' -Force | Remove-Item -Force -ErrorAction SilentlyContinue
+
+@@ id=recycle; group=Recycle bin; name=Empty recycle bin (all drives); risk=medium; default=false
+@desc Permanently deletes everything in the recycle bin.
+--check
+DirSize (Get-PSDrive -PSProvider FileSystem | ForEach-Object { Join-Path $_.Root '$Recycle.Bin' })
+--apply
+Clear-RecycleBin -Force -ErrorAction SilentlyContinue
+
+@@ id=wu_cache; group=Windows; name=Windows Update download cache; risk=low; default=true
+@desc Already-installed update downloads (SoftwareDistribution\Download).
+--check
+DirSize @("$env:windir\SoftwareDistribution\Download")
+--apply
+Stop-Service wuauserv,bits -Force -ErrorAction SilentlyContinue
+Wipe @("$env:windir\SoftwareDistribution\Download")
+Start-Service wuauserv,bits -ErrorAction SilentlyContinue
+
+@@ id=delivery_opt; group=Windows; name=Delivery Optimization cache; risk=low; default=true
+@desc Update pieces cached for sharing with other PCs.
+--check
+DirSize @("$env:windir\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache")
+--apply
+Delete-DeliveryOptimizationCache -Force -ErrorAction SilentlyContinue
+
+@@ id=dumps; group=Windows; name=Crash dumps and error reports; risk=low; default=true
+@desc Memory dumps, minidumps and Windows Error Reporting queues. Keep if you're debugging a crash.
+--check
+DirSize @("$env:windir\Minidump","$env:windir\MEMORY.DMP","$env:LOCALAPPDATA\CrashDumps","$env:ProgramData\Microsoft\Windows\WER\ReportArchive","$env:ProgramData\Microsoft\Windows\WER\ReportQueue")
+--apply
+Wipe @("$env:windir\Minidump","$env:LOCALAPPDATA\CrashDumps","$env:ProgramData\Microsoft\Windows\WER\ReportArchive","$env:ProgramData\Microsoft\Windows\WER\ReportQueue")
+Remove-Item "$env:windir\MEMORY.DMP" -Force -ErrorAction SilentlyContinue
+
+@@ id=prefetch; group=Windows; name=Prefetch files; risk=medium; default=false
+@desc Windows rebuilds these; first launches are slightly slower afterwards.
+--check
+DirSize @("$env:windir\Prefetch")
+--apply
+Wipe @("$env:windir\Prefetch")
+
+@@ id=winsxs; group=Windows; name=Component store cleanup (DISM, slow); risk=medium; default=false
+@desc Removes superseded Windows components. Takes several minutes; updates can no longer be uninstalled.
+--check
+# measuring needs a multi-minute DISM analysis, so it is skipped here
+0
+--apply
+dism /Online /Cleanup-Image /StartComponentCleanup
+
+@@ id=chrome_cache; group=Browser caches; name=Chrome, Edge, Brave, Vivaldi caches; risk=low; default=true
+@desc Cached pages and images only. Logins, bookmarks and history are not touched. Close the browsers first.
+--check
+$roots = "$env:LOCALAPPDATA\Google\Chrome\User Data","$env:LOCALAPPDATA\Microsoft\Edge\User Data","$env:LOCALAPPDATA\BraveSoftware\Brave-Browser\User Data","$env:LOCALAPPDATA\Vivaldi\User Data"
+DirSize $(foreach($r in $roots){ Get-ChildItem $r -Directory -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName)\Cache"; "$($_.FullName)\Code Cache"; "$($_.FullName)\GPUCache" } })
+--apply
+$roots = "$env:LOCALAPPDATA\Google\Chrome\User Data","$env:LOCALAPPDATA\Microsoft\Edge\User Data","$env:LOCALAPPDATA\BraveSoftware\Brave-Browser\User Data","$env:LOCALAPPDATA\Vivaldi\User Data"
+Wipe $(foreach($r in $roots){ Get-ChildItem $r -Directory -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName)\Cache"; "$($_.FullName)\Code Cache"; "$($_.FullName)\GPUCache" } })
+
+@@ id=dev_caches; group=Developer caches; name=npm, pip, NuGet and Gradle caches; risk=low; default=false
+@desc Package caches; re-downloaded when needed.
+--check
+DirSize @("$env:LOCALAPPDATA\npm-cache","$env:APPDATA\npm-cache","$env:LOCALAPPDATA\pip\Cache","$env:USERPROFILE\.nuget\packages","$env:USERPROFILE\.gradle\caches")
+--apply
+Wipe @("$env:LOCALAPPDATA\npm-cache","$env:APPDATA\npm-cache","$env:LOCALAPPDATA\pip\Cache","$env:USERPROFILE\.nuget\packages","$env:USERPROFILE\.gradle\caches")
+
+@@ id=docker_prune; group=Developer caches; name=Docker unused images and build cache; risk=high; default=false
+@desc docker system prune -a: removes ALL images not used by a running container.
+--check
+if (Get-Command docker -ErrorAction SilentlyContinue) { $o = (docker system df --format '{{.Reclaimable}}' 2>$null) -join ' '; $t=0; foreach($m in [regex]::Matches($o,'([\d.]+)(GB|MB|kB)')){ $t += [double]$m.Groups[1].Value * $(switch($m.Groups[2].Value){'GB'{1GB}'MB'{1MB}default{1KB}}) }; [int64]$t } else { 0 }
+--apply
+docker system prune -a -f

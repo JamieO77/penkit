@@ -1,0 +1,463 @@
+﻿{
+    "groups":  [
+                   {
+                       "id":  "own",
+                       "name":  "Jamie\u0027s Apps",
+                       "color":  "#FF4FD1",
+                       "apps":  [
+                                    {
+                                        "name":  "Fleet Control",
+                                        "version":  "0.7.7",
+                                        "source":  "local",
+                                        "file":  "installers\\own\\FleetControl-Setup-0.7.7.exe",
+                                        "args":  "/S"
+                                    },
+                                    {
+                                        "name":  "Jamie\u0027s PC Optimizer",
+                                        "version":  "1.4.0",
+                                        "source":  "local",
+                                        "file":  "installers\\own\\JamiesPCOptimizer-Setup-1.4.0.exe",
+                                        "args":  "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
+                                    },
+                                    {
+                                        "name":  "Jamie\u0027s WSL Manager",
+                                        "version":  "1.2.0",
+                                        "source":  "local",
+                                        "file":  "installers\\own\\JamiesWSLManager-Setup-1.2.0.exe",
+                                        "args":  "/S"
+                                    },
+                                    {
+                                        "name":  "Master Cleaner \u0026 Optimizer",
+                                        "version":  "1.2.0",
+                                        "source":  "local",
+                                        "file":  "installers\\own\\MasterCleanerSetup-1.2.0.exe",
+                                        "args":  "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
+                                    },
+                                    {
+                                        "name":  "Windows Stock Market App",
+                                        "version":  "",
+                                        "source":  "local",
+                                        "file":  "installers\\own\\StockMarket-Setup.exe",
+                                        "args":  "/S",
+                                        "note":  "Not built yet"
+                                    }
+                                ]
+                   },
+                   {
+                       "id":  "browsers",
+                       "name":  "Browsers",
+                       "color":  "#3DA9FC",
+                       "apps":  [
+                                    {
+                                        "name":  "Google Chrome",
+                                        "source":  "winget",
+                                        "id":  "Google.Chrome"
+                                    },
+                                    {
+                                        "name":  "Microsoft Edge",
+                                        "source":  "winget",
+                                        "id":  "Microsoft.Edge"
+                                    },
+                                    {
+                                        "name":  "Brave",
+                                        "source":  "winget",
+                                        "id":  "Brave.Brave"
+                                    },
+                                    {
+                                        "name":  "Vivaldi",
+                                        "source":  "winget",
+                                        "id":  "Vivaldi.Vivaldi"
+                                    },
+                                    {
+                                        "name":  "Arc",
+                                        "source":  "winget",
+                                        "id":  "TheBrowserCompany.Arc"
+                                    }
+                                ]
+                   },
+                   {
+                       "id":  "dev",
+                       "name":  "Development",
+                       "color":  "#2CE5A7",
+                       "apps":  [
+                                    {
+                                        "name":  "Visual Studio Code",
+                                        "source":  "winget",
+                                        "id":  "Microsoft.VisualStudioCode"
+                                    },
+                                    {
+                                        "name":  "Visual Studio Community",
+                                        "source":  "winget",
+                                        "id":  "Microsoft.VisualStudio.Community"
+                                    },
+                                    {
+                                        "name":  "Git",
+                                        "source":  "winget",
+                                        "id":  "Git.Git"
+                                    },
+                                    {
+                                        "name":  "GitHub CLI",
+                                        "source":  "winget",
+                                        "id":  "GitHub.cli"
+                                    },
+                                    {
+                                        "name":  "Node.js 24",
+                                        "source":  "winget",
+                                        "id":  "OpenJS.NodeJS.24"
+                                    },
+                                    {
+                                        "name":  "Python 3.12",
+                                        "source":  "winget",
+                                        "id":  "Python.Python.3.12"
+                                    },
+                                    {
+                                        "name":  "Miniconda3",
+                                        "source":  "winget",
+                                        "id":  "Anaconda.Miniconda3"
+                                    },
+                                    {
+                                        "name":  "Docker Desktop",
+                                        "source":  "winget",
+                                        "id":  "Docker.DockerDesktop"
+                                    },
+                                    {
+                                        "name":  "Windows Terminal",
+                                        "source":  "winget",
+                                        "id":  "Microsoft.WindowsTerminal"
+                                    },
+                                    {
+                                        "name":  "PowerToys",
+                                        "source":  "winget",
+                                        "id":  "Microsoft.PowerToys"
+                                    },
+                                    {
+                                        "name":  "Postman",
+                                        "source":  "winget",
+                                        "id":  "Postman.Postman"
+                                    },
+                                    {
+                                        "name":  "MySQL Workbench",
+                                        "source":  "winget",
+                                        "id":  "Oracle.MySQLWorkbench"
+                                    },
+                                    {
+                                        "name":  "Inno Setup",
+                                        "source":  "winget",
+                                        "id":  "JRSoftware.InnoSetup"
+                                    },
+                                    {
+                                        "name":  "ripgrep",
+                                        "source":  "winget",
+                                        "id":  "BurntSushi.ripgrep.MSVC"
+                                    },
+                                    {
+                                        "name":  "FFmpeg",
+                                        "source":  "winget",
+                                        "id":  "Gyan.FFmpeg"
+                                    },
+                                    {
+                                        "name":  "Android Studio",
+                                        "source":  "winget",
+                                        "id":  "Google.AndroidStudio"
+                                    }
+                                ]
+                   },
+                   {
+                       "id":  "net",
+                       "name":  "Network \u0026 Remote",
+                       "color":  "#FFB020",
+                       "apps":  [
+                                    {
+                                        "name":  "PuTTY",
+                                        "source":  "winget",
+                                        "id":  "PuTTY.PuTTY"
+                                    },
+                                    {
+                                        "name":  "WinSCP",
+                                        "source":  "winget",
+                                        "id":  "WinSCP.WinSCP"
+                                    },
+                                    {
+                                        "name":  "FileZilla",
+                                        "source":  "winget",
+                                        "id":  "TimKosse.FileZilla.Client"
+                                    },
+                                    {
+                                        "name":  "Tailscale",
+                                        "source":  "winget",
+                                        "id":  "Tailscale.Tailscale"
+                                    },
+                                    {
+                                        "name":  "OpenVPN Connect",
+                                        "source":  "winget",
+                                        "id":  "OpenVPNTechnologies.OpenVPNConnect"
+                                    },
+                                    {
+                                        "name":  "OpenVPN",
+                                        "source":  "winget",
+                                        "id":  "OpenVPNTechnologies.OpenVPN"
+                                    },
+                                    {
+                                        "name":  "RealVNC Viewer",
+                                        "source":  "winget",
+                                        "id":  "RealVNC.VNCViewer"
+                                    },
+                                    {
+                                        "name":  "UltraVNC",
+                                        "source":  "winget",
+                                        "id":  "uvncbvba.UltraVNC"
+                                    },
+                                    {
+                                        "name":  "Remote Ripple",
+                                        "source":  "winget",
+                                        "id":  "GlavSoft.RemoteRipple"
+                                    },
+                                    {
+                                        "name":  "Wireshark",
+                                        "source":  "winget",
+                                        "id":  "WiresharkFoundation.Wireshark"
+                                    },
+                                    {
+                                        "name":  "Nmap",
+                                        "source":  "winget",
+                                        "id":  "Insecure.Nmap"
+                                    },
+                                    {
+                                        "name":  "No-IP DUC",
+                                        "source":  "winget",
+                                        "id":  "NoIP.DUC"
+                                    },
+                                    {
+                                        "name":  "Windows Admin Center",
+                                        "source":  "winget",
+                                        "id":  "Microsoft.WindowsAdminCenter"
+                                    },
+                                    {
+                                        "name":  "GoTo",
+                                        "source":  "winget",
+                                        "id":  "GoTo.GoTo"
+                                    }
+                                ]
+                   },
+                   {
+                       "id":  "ai",
+                       "name":  "AI Tools",
+                       "color":  "#A78BFA",
+                       "apps":  [
+                                    {
+                                        "name":  "Claude",
+                                        "source":  "winget",
+                                        "id":  "Anthropic.Claude"
+                                    },
+                                    {
+                                        "name":  "ChatGPT",
+                                        "source":  "winget",
+                                        "id":  "OpenAI.ChatGPT"
+                                    },
+                                    {
+                                        "name":  "Ollama",
+                                        "source":  "winget",
+                                        "id":  "Ollama.Ollama"
+                                    },
+                                    {
+                                        "name":  "LM Studio",
+                                        "source":  "winget",
+                                        "id":  "ElementLabs.LMStudio"
+                                    },
+                                    {
+                                        "name":  "GPT4All",
+                                        "source":  "winget",
+                                        "id":  "nomic.gpt4all"
+                                    },
+                                    {
+                                        "name":  "Lemonade Server",
+                                        "source":  "winget",
+                                        "id":  "AMD.LemonadeServer"
+                                    },
+                                    {
+                                        "name":  "Orca",
+                                        "source":  "winget",
+                                        "id":  "StablyAI.Orca"
+                                    }
+                                ]
+                   },
+                   {
+                       "id":  "utils",
+                       "name":  "System Utilities",
+                       "color":  "#22D3EE",
+                       "apps":  [
+                                    {
+                                        "name":  "7-Zip",
+                                        "source":  "winget",
+                                        "id":  "7zip.7zip"
+                                    },
+                                    {
+                                        "name":  "WinDirStat",
+                                        "source":  "winget",
+                                        "id":  "WinDirStat.WinDirStat"
+                                    },
+                                    {
+                                        "name":  "CPU-Z",
+                                        "source":  "winget",
+                                        "id":  "CPUID.CPU-Z"
+                                    },
+                                    {
+                                        "name":  "CrystalDiskMark",
+                                        "source":  "winget",
+                                        "id":  "CrystalDewWorld.CrystalDiskMark.AoiEdition"
+                                    },
+                                    {
+                                        "name":  "EaseUS Partition Master",
+                                        "source":  "winget",
+                                        "id":  "EaseUS.PartitionMaster"
+                                    },
+                                    {
+                                        "name":  "balenaEtcher",
+                                        "source":  "winget",
+                                        "id":  "Balena.Etcher"
+                                    },
+                                    {
+                                        "name":  "Raspberry Pi Imager",
+                                        "source":  "winget",
+                                        "id":  "RaspberryPiFoundation.RaspberryPiImager"
+                                    },
+                                    {
+                                        "name":  "Oracle VirtualBox",
+                                        "source":  "winget",
+                                        "id":  "Oracle.VirtualBox"
+                                    },
+                                    {
+                                        "name":  "UrBackup Client",
+                                        "source":  "winget",
+                                        "id":  "UrBackup.UrBackup.Client"
+                                    },
+                                    {
+                                        "name":  "Stardock Fences 5",
+                                        "source":  "winget",
+                                        "id":  "Stardock.Fences.5"
+                                    },
+                                    {
+                                        "name":  "Sticky Password",
+                                        "source":  "winget",
+                                        "id":  "LamantineSoftware.StickyPassword"
+                                    }
+                                ]
+                   },
+                   {
+                       "id":  "office",
+                       "name":  "Office \u0026 Comms",
+                       "color":  "#F472B6",
+                       "apps":  [
+                                    {
+                                        "name":  "Obsidian",
+                                        "source":  "winget",
+                                        "id":  "Obsidian.Obsidian"
+                                    },
+                                    {
+                                        "name":  "Thunderbird",
+                                        "source":  "winget",
+                                        "id":  "Mozilla.Thunderbird"
+                                    },
+                                    {
+                                        "name":  "Proton Mail",
+                                        "source":  "winget",
+                                        "id":  "Proton.ProtonMail"
+                                    },
+                                    {
+                                        "name":  "Proton Mail Bridge",
+                                        "source":  "winget",
+                                        "id":  "Proton.ProtonMailBridge"
+                                    },
+                                    {
+                                        "name":  "Proton Drive",
+                                        "source":  "winget",
+                                        "id":  "Proton.ProtonDrive"
+                                    },
+                                    {
+                                        "name":  "Beeper",
+                                        "source":  "winget",
+                                        "id":  "Beeper.Beeper"
+                                    },
+                                    {
+                                        "name":  "Microsoft Teams",
+                                        "source":  "winget",
+                                        "id":  "Microsoft.Teams"
+                                    },
+                                    {
+                                        "name":  "Grammarly",
+                                        "source":  "winget",
+                                        "id":  "Grammarly.Grammarly"
+                                    },
+                                    {
+                                        "name":  "reMarkable",
+                                        "source":  "winget",
+                                        "id":  "reMarkable.reMarkableCompanionApp"
+                                    },
+                                    {
+                                        "name":  "Freeter",
+                                        "source":  "winget",
+                                        "id":  "AlexKaul.Freeter"
+                                    }
+                                ]
+                   },
+                   {
+                       "id":  "media",
+                       "name":  "Media \u0026 Creative",
+                       "color":  "#FB7185",
+                       "apps":  [
+                                    {
+                                        "name":  "VLC",
+                                        "source":  "winget",
+                                        "id":  "VideoLAN.VLC"
+                                    },
+                                    {
+                                        "name":  "GIMP",
+                                        "source":  "winget",
+                                        "id":  "GIMP.GIMP.3"
+                                    },
+                                    {
+                                        "name":  "DaVinci Resolve",
+                                        "source":  "winget",
+                                        "id":  "Blackmagic.DaVinciResolve"
+                                    },
+                                    {
+                                        "name":  "Plex",
+                                        "source":  "winget",
+                                        "id":  "Plex.Plex"
+                                    }
+                                ]
+                   },
+                   {
+                       "id":  "games",
+                       "name":  "Game Launchers",
+                       "color":  "#84CC16",
+                       "apps":  [
+                                    {
+                                        "name":  "Steam",
+                                        "source":  "winget",
+                                        "id":  "Valve.Steam"
+                                    },
+                                    {
+                                        "name":  "Epic Games Launcher",
+                                        "source":  "winget",
+                                        "id":  "EpicGames.EpicGamesLauncher"
+                                    },
+                                    {
+                                        "name":  "EA app",
+                                        "source":  "winget",
+                                        "id":  "ElectronicArts.EADesktop"
+                                    },
+                                    {
+                                        "name":  "Battle.net",
+                                        "source":  "winget",
+                                        "id":  "Blizzard.BattleNet"
+                                    },
+                                    {
+                                        "name":  "Paradox Launcher",
+                                        "source":  "winget",
+                                        "id":  "ParadoxInteractive.ParadoxLauncher"
+                                    }
+                                ]
+                   }
+               ]
+}

@@ -1,0 +1,20 @@
+{
+  "_comment": "Copy to portals.json and fill in your own. portals.json is git-ignored so your hosts stay private.",
+  "groups": [
+    {
+      "name": "Home lab", "color": "#2CE5A7",
+      "links": [
+        { "title": "Router admin", "url": "http://192.168.1.1/" },
+        { "title": "NAS", "url": "http://192.168.1.10/" },
+        { "title": "Dashboard", "url": "http://192.168.1.20:3000/" }
+      ]
+    },
+    {
+      "name": "Servers (SSH)", "color": "#FFB020",
+      "links": [
+        { "title": "web-01", "url": "ssh://user@203.0.113.10" },
+        { "title": "db-01", "url": "ssh://user@203.0.113.11:2222" }
+      ]
+    }
+  ]
+}

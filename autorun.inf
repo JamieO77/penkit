@@ -1,0 +1,5 @@
+[autorun]
+; Windows 11 ignores open= on USB drives; only the label and icon below are used.
+; Double-click PenKit.exe, or install tools\install-usb-helper.ps1 on your own PCs for auto-open.
+label=PENKIT
+icon=PenKit.exe,0

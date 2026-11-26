@@ -1,0 +1,226 @@
+# PenKit Sys Optimizer tweaks. Format: see TweakFile in TweaksPage.cs.
+# Helpers available: RegGet RegSet RegDel Is DirSize Wipe
+# HKCU changes apply to the account PenKit runs as (the admin you elevated with).
+
+@@ id=power_high; group=Performance; name=High performance power plan; risk=low; default=true
+@desc Switches to the High/Ultimate performance plan (laptops: uses more battery).
+--check
+Is ((powercfg /getactivescheme) -match 'High performance|Ultimate Performance|8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c|e9a42b02-d5df-448d-aa00-03f14749eb61')
+--apply
+$u = powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>$null
+if ($u -match '([0-9a-f-]{36})') { powercfg /setactive $matches[1] } else { powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c }
+--revert
+powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e
+
+@@ id=startup_delay; group=Performance; name=Remove startup app delay; risk=low; default=true
+@desc Windows waits ~10s before launching startup apps; this removes the wait.
+--check
+Is ((RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize' 'StartupDelayInMSec') -eq 0)
+--apply
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize' 'StartupDelayInMSec' 0
+--revert
+RegDel 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize' 'StartupDelayInMSec'
+
+@@ id=visual_fx; group=Performance; name=Visual effects: best performance (keep font smoothing); risk=low; default=false
+@desc Turns off animations, shadows and fades; keeps ClearType and thumbnails.
+--check
+Is ((RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting') -eq 3)
+--apply
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting' 3
+RegSet 'HKCU:\Control Panel\Desktop' 'UserPreferencesMask' ([byte[]](0x90,0x12,0x03,0x80,0x10,0x00,0x00,0x00)) 'Binary'
+RegSet 'HKCU:\Control Panel\Desktop\WindowMetrics' 'MinAnimate' '0' 'String'
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAnimations' 0
+--revert
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting' 0
+RegSet 'HKCU:\Control Panel\Desktop\WindowMetrics' 'MinAnimate' '1' 'String'
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAnimations' 1
+
+@@ id=gamedvr; group=Performance; name=Disable Game DVR background recording; risk=low; default=true
+@desc Stops Xbox Game Bar capturing gameplay in the background.
+--check
+Is ((RegGet 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled') -eq 0)
+--apply
+RegSet 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled' 0
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' 'AllowGameDVR' 0
+--revert
+RegSet 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled' 1
+RegDel 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' 'AllowGameDVR'
+
+@@ id=bg_apps; group=Performance; name=Stop Store apps running in background; risk=low; default=false
+@desc Store apps can't run in the background unless opened (notifications from them may stop).
+--check
+Is ((RegGet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsRunInBackground') -eq 2)
+--apply
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsRunInBackground' 2
+--revert
+RegDel 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsRunInBackground'
+
+@@ id=sysmain_ssd; group=Performance; name=Disable SysMain (Superfetch) on SSD systems; risk=medium; default=false
+@desc Reduces background disk activity. Only worth it on SSDs; leave on for HDDs.
+--check
+Is ((Get-Service SysMain -ErrorAction SilentlyContinue).StartType -eq 'Disabled')
+--apply
+Stop-Service SysMain -Force -ErrorAction SilentlyContinue; Set-Service SysMain -StartupType Disabled
+--revert
+Set-Service SysMain -StartupType Automatic; Start-Service SysMain -ErrorAction SilentlyContinue
+
+@@ id=search_index; group=Performance; name=Disable Windows Search indexing; risk=medium; default=false
+@desc Less disk/CPU churn; Start-menu and Outlook search become slower.
+--check
+Is ((Get-Service WSearch -ErrorAction SilentlyContinue).StartType -eq 'Disabled')
+--apply
+Stop-Service WSearch -Force -ErrorAction SilentlyContinue; Set-Service WSearch -StartupType Disabled
+--revert
+Set-Service WSearch -StartupType Automatic; Start-Service WSearch -ErrorAction SilentlyContinue
+
+@@ id=telemetry; group=Privacy; name=Telemetry to minimum; risk=low; default=true
+@desc Diagnostic data to the lowest level the edition allows, and stops the telemetry service.
+--check
+Is ((RegGet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry') -le 1 -and (RegGet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry') -ne $null)
+--apply
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry' 0
+Stop-Service DiagTrack -Force -ErrorAction SilentlyContinue; Set-Service DiagTrack -StartupType Disabled
+--revert
+RegDel 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry'
+Set-Service DiagTrack -StartupType Automatic; Start-Service DiagTrack -ErrorAction SilentlyContinue
+
+@@ id=adid; group=Privacy; name=Disable advertising ID; risk=low; default=true
+@desc Apps can't use your advertising ID for targeted ads.
+--check
+Is ((RegGet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo' 'DisabledByGroupPolicy') -eq 1)
+--apply
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo' 'DisabledByGroupPolicy' 1
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo' 'Enabled' 0
+--revert
+RegDel 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo' 'DisabledByGroupPolicy'
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo' 'Enabled' 1
+
+@@ id=suggestions; group=Privacy; name=No tips, ads and suggested apps; risk=low; default=true
+@desc Turns off Start/lock-screen suggestions, "tips" and silently installed promoted apps.
+--check
+Is ((RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SilentInstalledAppsEnabled') -eq 0 -and (RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SubscribedContent-338388Enabled') -eq 0)
+--apply
+$k='HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+foreach($n in 'SilentInstalledAppsEnabled','SystemPaneSuggestionsEnabled','SoftLandingEnabled','SubscribedContent-338388Enabled','SubscribedContent-338389Enabled','SubscribedContent-353694Enabled','SubscribedContent-353696Enabled','SubscribedContent-310093Enabled','RotatingLockScreenOverlayEnabled'){ RegSet $k $n 0 }
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableWindowsConsumerFeatures' 1
+--revert
+$k='HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+foreach($n in 'SilentInstalledAppsEnabled','SystemPaneSuggestionsEnabled','SoftLandingEnabled','SubscribedContent-338388Enabled','SubscribedContent-338389Enabled','SubscribedContent-353694Enabled','SubscribedContent-353696Enabled','SubscribedContent-310093Enabled','RotatingLockScreenOverlayEnabled'){ RegSet $k $n 1 }
+RegDel 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableWindowsConsumerFeatures'
+
+@@ id=bing_search; group=Privacy; name=No Bing web results in Start search; risk=low; default=true
+@desc Start-menu search only searches your PC.
+--check
+Is ((RegGet 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions') -eq 1)
+--apply
+RegSet 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions' 1
+--revert
+RegDel 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' 'DisableSearchBoxSuggestions'
+
+@@ id=recall; group=Privacy; name=Disable Windows Recall snapshots; risk=low; default=true
+@desc Blocks the AI Recall feature from saving screen snapshots (Copilot+ PCs).
+--check
+Is ((RegGet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis') -eq 1)
+--apply
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 1
+RegSet 'HKCU:\Software\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis' 1
+--revert
+RegDel 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis'
+RegDel 'HKCU:\Software\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis'
+
+@@ id=ctx_menu; group=Customisation; name=Classic right-click menu; risk=low; default=false
+@desc Brings back the full Windows 10 style context menu (restart Explorer to see it).
+--check
+Is (Test-Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32')
+--apply
+New-Item 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32' -Force | Out-Null
+Set-Item 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32' -Value ''
+--revert
+Remove-Item 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}' -Recurse -Force -ErrorAction SilentlyContinue
+
+@@ id=file_ext; group=Customisation; name=Show file extensions and hidden files; risk=low; default=true
+@desc Shows .exe/.pdf etc. (a basic security habit) and hidden files.
+--check
+Is ((RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'HideFileExt') -eq 0 -and (RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Hidden') -eq 1)
+--apply
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'HideFileExt' 0
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Hidden' 1
+--revert
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'HideFileExt' 1
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'Hidden' 2
+
+@@ id=dark_mode; group=Customisation; name=Dark mode for apps and Windows; risk=low; default=true
+@desc Sets both app and system theme to dark.
+--check
+Is ((RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'AppsUseLightTheme') -eq 0 -and (RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'SystemUsesLightTheme') -eq 0)
+--apply
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'AppsUseLightTheme' 0
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'SystemUsesLightTheme' 0
+--revert
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'AppsUseLightTheme' 1
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'SystemUsesLightTheme' 1
+
+@@ id=taskbar_left; group=Customisation; name=Taskbar aligned left; risk=low; default=false
+@desc Moves the Start button and icons back to the left.
+--check
+Is ((RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAl') -eq 0)
+--apply
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAl' 0
+--revert
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAl' 1
+
+@@ id=widgets; group=Customisation; name=Remove Widgets and Chat/Copilot buttons from taskbar; risk=low; default=true
+@desc Hides the news/weather Widgets board and the Copilot taskbar button.
+--check
+Is ((RegGet 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests') -eq 0)
+--apply
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests' 0
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowCopilotButton' 0
+--revert
+RegDel 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests'
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowCopilotButton' 1
+
+@@ id=explorer_thispc; group=Customisation; name=File Explorer opens to This PC; risk=low; default=false
+@desc Instead of Home/Quick access.
+--check
+Is ((RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'LaunchTo') -eq 1)
+--apply
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'LaunchTo' 1
+--revert
+RegDel 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'LaunchTo'
+
+@@ id=end_task; group=Customisation; name=Add "End task" to taskbar right-click; risk=low; default=true
+@desc Kill a frozen app straight from its taskbar icon.
+--check
+Is ((RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings' 'TaskbarEndTask') -eq 1)
+--apply
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings' 'TaskbarEndTask' 1
+--revert
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings' 'TaskbarEndTask' 0
+
+@@ id=debloat; group=Debloat; name=Remove preinstalled junk apps; risk=medium; default=false
+@desc Removes Candy Crush-style promos, Solitaire, Clipchamp, News, Weather, Get Help, Tips, Feedback Hub, People, Maps. Reinstallable from the Store.
+--check
+Is (-not (Get-AppxPackage -AllUsers | Where-Object Name -match 'king\.com|Solitaire|Clipchamp|BingNews|BingWeather|GetHelp|Getstarted|FeedbackHub|People|WindowsMaps'))
+--apply
+$pat='king\.com|Solitaire|Clipchamp|BingNews|BingWeather|GetHelp|Getstarted|FeedbackHub|Microsoft\.People|WindowsMaps|Disney|Spotify|TikTok|Facebook'
+Get-AppxPackage -AllUsers | Where-Object Name -match $pat | ForEach-Object { "removing $($_.Name)"; Remove-AppxPackage -Package $_.PackageFullName -AllUsers -ErrorAction SilentlyContinue }
+Get-AppxProvisionedPackage -Online | Where-Object DisplayName -match $pat | ForEach-Object { Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -ErrorAction SilentlyContinue | Out-Null }
+
+@@ id=onedrive_off; group=Debloat; name=Stop OneDrive starting with Windows; risk=medium; default=false
+@desc Keeps OneDrive installed but stops it auto-starting. Files on demand stay where they are.
+--check
+Is (-not (RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'OneDrive'))
+--apply
+RegDel 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'OneDrive'
+--revert
+$od = "$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe"; if (Test-Path $od) { RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'OneDrive' "`"$od`" /background" 'String' }
+
+@@ id=hibernate_off; group=Storage; name=Disable hibernation (frees hiberfil.sys); risk=medium; default=false
+@desc Frees space equal to ~40% of RAM; disables hibernate and Fast Startup.
+--check
+Is (-not (Test-Path "$env:SystemDrive\hiberfil.sys"))
+--apply
+powercfg /hibernate off
+--revert
+powercfg /hibernate on

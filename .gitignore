@@ -1,0 +1,26 @@
+# Build output
+bin/
+obj/
+*.user
+
+# Personal / machine data — never publish
+config/portals.json
+data/
+inventory/
+installers/own/*
+!installers/own/README.md
+reports/
+logs/
+backups/
+recovery/
+
+# Large runtime downloads
+vm/qemu/
+vm/base/
+vm/images/
+vm/iso/*.iso
+
+# Built binary (shipped via Releases, not the repo)
+pen/PenKit.exe
+*.exe
+!tools/*.ps1

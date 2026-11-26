@@ -1,0 +1,263 @@
+# PenKit Security Checker controls.
+# Header keys CE / ISO / CIS / PCI put a check in that profile; the value is the reference shown on the badge.
+# CE = Cyber Essentials technical controls (v3.x), ISO = ISO/IEC 27001:2022 Annex A, CIS = CIS Microsoft Windows 11
+# benchmark section, PCI = PCI DSS v4.0 requirement. References are to the control area, not a certification claim.
+# --check must print "PASS|detail", "FAIL|detail" or "WARN|detail".
+
+@@ id=fw_on; area=Firewall; name=Windows Firewall on for all profiles; severity=high; CE=Firewalls; ISO=A.8.20; CIS=Firewall; PCI=1.5.1
+@desc Domain, Private and Public profiles must all be enabled.
+--check
+$off = Get-NetFirewallProfile | Where-Object { -not $_.Enabled } | ForEach-Object Name
+if ($off) { "FAIL|off: $($off -join ', ')" } else { 'PASS|Domain, Private, Public all on' }
+--fix
+Set-NetFirewallProfile -All -Enabled True
+
+@@ id=fw_inbound; area=Firewall; name=Inbound connections blocked by default; severity=high; CE=Firewalls; CIS=Firewall; PCI=1.3.1
+@desc Unsolicited inbound traffic is blocked unless a rule allows it.
+--check
+$bad = Get-NetFirewallProfile | Where-Object { $_.DefaultInboundAction -eq 'Allow' } | ForEach-Object Name
+if ($bad) { "FAIL|default ALLOW on: $($bad -join ', ')" } else { 'PASS|default inbound action is Block' }
+--fix
+Set-NetFirewallProfile -All -DefaultInboundAction Block
+
+@@ id=fw_log; area=Firewall; name=Firewall logs dropped packets; severity=low; CIS=Firewall; ISO=A.8.15; PCI=10.2
+@desc Keeps a record of blocked connections for investigation.
+--check
+$p = Get-NetFirewallProfile | Where-Object { $_.LogBlocked -ne 'True' } | ForEach-Object Name
+if ($p) { "WARN|not logging on: $($p -join ', ')" } else { 'PASS|dropped packets logged' }
+--fix
+Set-NetFirewallProfile -All -LogBlocked True -LogMaxSizeKilobytes 16384
+
+@@ id=av_on; area=Malware protection; name=Antivirus real-time protection on; severity=high; CE=Malware protection; ISO=A.8.7; CIS=Defender; PCI=5.2.1
+@desc Microsoft Defender (or another registered AV) is actively scanning.
+--check
+$av = Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue
+$mp = try { Get-MpComputerStatus -ErrorAction Stop } catch { $null }
+if ($mp -and $mp.RealTimeProtectionEnabled) { 'PASS|Microsoft Defender real-time on' }
+elseif ($av | Where-Object { ($_.productState -band 0x1000) -ne 0 -and $_.displayName -notmatch 'Defender' }) { "PASS|$(($av | Where-Object displayName -notmatch 'Defender').displayName -join ', ') active" }
+else { 'FAIL|no active real-time antivirus' }
+--fix
+Set-MpPreference -DisableRealtimeMonitoring $false
+
+@@ id=av_sigs; area=Malware protection; name=Antivirus definitions up to date; severity=high; CE=Malware protection; ISO=A.8.7; PCI=5.3.1
+@desc Signatures updated within the last day.
+--check
+$mp = try { Get-MpComputerStatus -ErrorAction Stop } catch { $null }
+if (-not $mp) { 'WARN|Defender not in use; check your AV manually' }
+elseif ($mp.AntivirusSignatureAge -le 1) { "PASS|signatures $($mp.AntivirusSignatureAge) day(s) old" }
+elseif ($mp.AntivirusSignatureAge -le 3) { "WARN|signatures $($mp.AntivirusSignatureAge) days old" }
+else { "FAIL|signatures $($mp.AntivirusSignatureAge) days old" }
+--fix
+Update-MpSignature
+
+@@ id=av_tamper; area=Malware protection; name=Defender tamper protection on; severity=medium; CE=Malware protection; CIS=Defender
+@desc Stops malware switching Defender off.
+--check
+$mp = try { Get-MpComputerStatus -ErrorAction Stop } catch { $null }
+if (-not $mp) { 'WARN|Defender not in use' } elseif ($mp.IsTamperProtected) { 'PASS|tamper protection on' } else { 'FAIL|tamper protection off (turn on in Windows Security > Virus & threat protection settings)' }
+
+@@ id=pua; area=Malware protection; name=Block potentially unwanted apps; severity=low; CIS=Defender; ISO=A.8.7
+@desc Defender blocks adware, bundleware and crypto-miners.
+--check
+$p = try { (Get-MpPreference -ErrorAction Stop).PUAProtection } catch { $null }
+if ($p -eq 1) { 'PASS|PUA protection on' } elseif ($null -eq $p) { 'WARN|Defender not in use' } else { 'FAIL|PUA protection off' }
+--fix
+Set-MpPreference -PUAProtection Enabled
+
+@@ id=smartscreen; area=Malware protection; name=SmartScreen for apps and files on; severity=medium; CE=Malware protection; CIS=SmartScreen
+@desc Warns before running unrecognised downloads.
+--check
+$v = RegGet 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' 'SmartScreenEnabled'
+$pol = RegGet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'EnableSmartScreen'
+if ($pol -eq 0 -or $v -eq 'Off') { 'FAIL|SmartScreen disabled' } else { 'PASS|SmartScreen on' }
+--fix
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'EnableSmartScreen' 1
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' 'ShellSmartScreenLevel' 'Warn' 'String'
+
+@@ id=os_supported; area=Updates; name=Windows version still supported; severity=high; CE=Security update management; ISO=A.8.8; PCI=6.3.3; CIS=
+@desc Windows 11 24H2 (build 26100) or newer.
+--check
+$b = [int](Get-ItemPropertyValue 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' CurrentBuildNumber)
+$dv = Get-ItemPropertyValue 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' DisplayVersion
+if ($b -ge 26100) { "PASS|$dv build $b" } elseif ($b -ge 22631) { "WARN|$dv build ${b}: support ending, upgrade soon" } else { "FAIL|$dv build ${b}: unsupported" }
+
+@@ id=os_patched; area=Updates; name=Windows updates installed in the last 14 days; severity=high; CE=Security update management; ISO=A.8.8; PCI=6.3.3; CIS=Windows Update
+@desc Cyber Essentials requires high/critical patches within 14 days of release.
+--check
+$s = New-Object -ComObject Microsoft.Update.Session
+$h = $s.CreateUpdateSearcher(); $n = $h.GetTotalHistoryCount()
+$last = if ($n -gt 0) { ($h.QueryHistory(0, [Math]::Min($n,50)) | Where-Object { $_.ResultCode -eq 2 } | Sort-Object Date -Descending | Select-Object -First 1).Date } else { $null }
+if (-not $last) { 'WARN|no update history found' }
+else { $d = [int]((Get-Date) - $last.ToLocalTime()).TotalDays; if ($d -le 14) { "PASS|last update installed $d day(s) ago" } elseif ($d -le 30) { "WARN|last update installed $d days ago" } else { "FAIL|last update installed $d days ago" } }
+--fix
+Start-Process 'ms-settings:windowsupdate-action'
+
+@@ id=apps_patched; area=Updates; name=Installed apps up to date; severity=high; CE=Security update management; ISO=A.8.8; PCI=6.3.3
+@desc Apps winget knows about with pending updates. Cyber Essentials counts every installed app, browsers included.
+--check
+if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { 'WARN|winget not available, cannot check' } else {
+  $o = winget upgrade --accept-source-agreements --disable-interactivity 2>$null
+  $m = $o | Select-String '(\d+) upgrades? available' | Select-Object -First 1
+  $n = if ($m) { [int]$m.Matches[0].Groups[1].Value } else { 0 }
+  if ($n -eq 0) { 'PASS|no pending upgrades' } elseif ($n -le 5) { "WARN|$n apps have updates (see Troubleshooter > Outdated apps)" } else { "FAIL|$n apps have updates (see Troubleshooter > Outdated apps)" } }
+--fix
+winget upgrade --all --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+
+@@ id=bitlocker; area=Encryption; name=System drive encrypted (BitLocker / Device Encryption); severity=high; ISO=A.8.24; PCI=3.5.1; CIS=BitLocker
+@desc Protects data if the laptop is lost or stolen. Not switched on automatically: back up the recovery key first.
+--check
+$v = try { Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop } catch { $null }
+if ($v) { if ($v.ProtectionStatus -eq 'On') { "PASS|$($v.EncryptionMethod), $($v.VolumeStatus)" } else { "FAIL|protection $($v.ProtectionStatus), $($v.VolumeStatus)" } }
+else { $m = (manage-bde -status $env:SystemDrive 2>$null) -join ' '; if ($m -match 'Protection On') { 'PASS|protection on' } elseif ($m) { 'FAIL|not encrypted' } else { 'WARN|could not read encryption status (Home edition: check Settings > Privacy > Device encryption)' } }
+
+@@ id=secureboot; area=Platform; name=Secure Boot enabled; severity=medium; ISO=A.8.9; CIS=; PCI=2.2
+@desc Blocks boot-level malware (bootkits).
+--check
+try { if (Confirm-SecureBootUEFI) { 'PASS|Secure Boot on' } else { 'FAIL|Secure Boot off (enable in UEFI settings)' } } catch { 'WARN|legacy BIOS or not readable' }
+
+@@ id=tpm; area=Platform; name=TPM present and ready; severity=medium; ISO=A.8.24; CIS=
+@desc Needed for BitLocker, Windows Hello and credential protection.
+--check
+$t = try { Get-Tpm -ErrorAction Stop } catch { $null }
+if (-not $t) { 'WARN|could not read TPM' } elseif ($t.TpmPresent -and $t.TpmReady) { 'PASS|TPM present and ready' } else { "FAIL|present=$($t.TpmPresent) ready=$($t.TpmReady)" }
+
+@@ id=vbs; area=Platform; name=Memory integrity / Credential Guard; severity=low; ISO=A.8.9; CIS=Device Guard
+@desc Virtualisation-based security protects the kernel and stored credentials.
+--check
+$g = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
+if (-not $g) { 'WARN|not available' } else { $r = @($g.SecurityServicesRunning); $s = @(); if ($r -contains 1) { $s += 'Credential Guard' }; if ($r -contains 2) { $s += 'HVCI' }; if ($s) { "PASS|running: $($s -join ', ')" } else { 'WARN|neither memory integrity nor Credential Guard running' } }
+
+@@ id=uac; area=Accounts & access; name=UAC on and prompting admins; severity=high; CE=User access control; ISO=A.8.2; CIS=User Account Control; PCI=7.2
+@desc Admin actions need an explicit approval.
+--check
+$k='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+$lua = RegGet $k 'EnableLUA'; $c = RegGet $k 'ConsentPromptBehaviorAdmin'
+if ($lua -ne 1) { 'FAIL|UAC disabled' } elseif ($c -eq 0) { 'FAIL|admins elevate without prompt' } elseif ($c -in 1,2) { 'PASS|prompt on secure desktop' } else { "WARN|UAC on, prompt level $c (CIS wants 2)" }
+--fix
+$k='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+RegSet $k 'EnableLUA' 1; RegSet $k 'ConsentPromptBehaviorAdmin' 2; RegSet $k 'PromptOnSecureDesktop' 1
+
+@@ id=guest; area=Accounts & access; name=Guest account disabled; severity=medium; CE=User access control; CIS=Account Policies; PCI=2.2.2
+--check
+$g = Get-LocalUser | Where-Object { $_.SID -like '*-501' }
+if ($g.Enabled) { 'FAIL|Guest enabled' } else { 'PASS|Guest disabled' }
+--fix
+Get-LocalUser | Where-Object { $_.SID -like '*-501' } | Disable-LocalUser
+
+@@ id=builtin_admin; area=Accounts & access; name=Built-in Administrator disabled; severity=medium; CE=User access control; CIS=Account Policies; PCI=2.2.2
+--check
+$a = Get-LocalUser | Where-Object { $_.SID -like '*-500' }
+if ($a.Enabled) { "FAIL|$($a.Name) enabled" } else { 'PASS|built-in Administrator disabled' }
+--fix
+Get-LocalUser | Where-Object { $_.SID -like '*-500' } | Disable-LocalUser
+
+@@ id=admins; area=Accounts & access; name=Few administrators, not used day-to-day; severity=medium; CE=User access control; ISO=A.8.2; PCI=7.2.1
+@desc Cyber Essentials expects admin accounts only for admin tasks, with a standard account for email and browsing.
+--check
+$m = @(Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction SilentlyContinue | Where-Object { $_.ObjectClass -eq 'User' })
+$me = "$env:USERDOMAIN\$env:USERNAME"
+$list = ($m.Name -join ', ')
+if ($m.Count -gt 3) { "FAIL|$($m.Count) admins: $list" } elseif ($m.Name -contains $me) { "WARN|you ($me) are an admin; CE wants a separate standard account for daily use. Admins: $list" } else { "PASS|admins: $list" }
+
+@@ id=pw_len; area=Accounts & access; name=Local password minimum length 12+; severity=medium; CE=User access control; ISO=A.5.17; CIS=Account Policies; PCI=8.3.6
+@desc Applies to local accounts. Microsoft/work accounts and PINs are governed separately.
+--check
+$l = (net accounts) | Select-String 'Minimum password length' | ForEach-Object { [int](($_ -split ':')[-1].Trim()) }
+if ($l -ge 14) { "PASS|minimum $l" } elseif ($l -ge 12) { "PASS|minimum $l (CIS recommends 14)" } else { "FAIL|minimum $l" }
+--fix
+net accounts /minpwlen:12
+
+@@ id=lockout; area=Accounts & access; name=Account lockout after 10 or fewer bad passwords; severity=medium; CE=User access control; CIS=Account Policies; PCI=8.3.4
+--check
+$t = (net accounts) | Select-String 'Lockout threshold' | ForEach-Object { ($_ -split ':')[-1].Trim() }
+if ($t -eq 'Never' -or $t -eq '0') { 'FAIL|no lockout' } elseif ([int]$t -le 5) { "PASS|locks after $t" } elseif ([int]$t -le 10) { "PASS|locks after $t (CIS recommends 5)" } else { "FAIL|locks after $t" }
+--fix
+net accounts /lockoutthreshold:10 /lockoutduration:15 /lockoutwindow:15
+
+@@ id=screen_lock; area=Accounts & access; name=Screen locks after 15 minutes idle or less; severity=medium; ISO=A.7.7; CIS=Interactive logon; PCI=8.2.8
+--check
+$v = RegGet 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'InactivityTimeoutSecs'
+$ss = RegGet 'HKCU:\Control Panel\Desktop' 'ScreenSaveTimeOut'; $sp = RegGet 'HKCU:\Control Panel\Desktop' 'ScreenSaverIsSecure'
+if ($v -and $v -le 900) { "PASS|machine lock after $v s" } elseif ($sp -eq '1' -and $ss -and [int]$ss -le 900) { "PASS|secure screensaver after $ss s" } else { 'FAIL|no idle lock of 15 min or less' }
+--fix
+RegSet 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'InactivityTimeoutSecs' 900
+
+@@ id=autorun; area=Secure configuration; name=AutoRun/AutoPlay disabled for all drives; severity=medium; CE=Secure configuration; CIS=AutoPlay; ISO=A.8.9
+@desc Cyber Essentials requires auto-run to be disabled.
+--check
+$v = RegGet 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer' 'NoDriveTypeAutoRun'
+if ($v -eq 255) { 'PASS|disabled for all drive types' } else { "FAIL|NoDriveTypeAutoRun=$v" }
+--fix
+RegSet 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer' 'NoDriveTypeAutoRun' 255
+RegSet 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer' 'NoAutorun' 1
+
+@@ id=smb1; area=Secure configuration; name=SMBv1 disabled; severity=high; CE=Secure configuration; CIS=MS Security Guide; PCI=2.2.4; ISO=A.8.9
+--check
+$s = try { (Get-SmbServerConfiguration -ErrorAction Stop).EnableSMB1Protocol } catch { $null }
+$f = try { (Get-WindowsOptionalFeature -Online -FeatureName SMB1Protocol -ErrorAction Stop).State } catch { 'Unknown' }
+if ($s -or $f -eq 'Enabled') { "FAIL|SMB1 server=$s feature=$f" } else { 'PASS|SMB1 off' }
+--fix
+Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force
+Disable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol -NoRestart -ErrorAction SilentlyContinue | Out-Null
+
+@@ id=rdp; area=Secure configuration; name=Remote Desktop off, or on with NLA; severity=medium; CE=Secure configuration; CIS=Remote Desktop Services; PCI=2.2.4
+--check
+$deny = RegGet 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' 'fDenyTSConnections'
+$nla = RegGet 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' 'UserAuthentication'
+if ($deny -eq 1) { 'PASS|RDP disabled' } elseif ($nla -eq 1) { 'WARN|RDP enabled with Network Level Authentication' } else { 'FAIL|RDP enabled WITHOUT NLA' }
+--fix
+RegSet 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' 'UserAuthentication' 1
+
+@@ id=remote_reg; area=Secure configuration; name=Remote Registry service disabled; severity=low; CIS=System Services; PCI=2.2.4
+--check
+$s = Get-Service RemoteRegistry -ErrorAction SilentlyContinue
+if (-not $s -or $s.StartType -eq 'Disabled') { 'PASS|disabled' } else { "FAIL|start type $($s.StartType)" }
+--fix
+Stop-Service RemoteRegistry -Force -ErrorAction SilentlyContinue; Set-Service RemoteRegistry -StartupType Disabled
+
+@@ id=ps2; area=Secure configuration; name=PowerShell 2.0 engine removed; severity=low; CIS=; ISO=A.8.9
+@desc The old engine bypasses modern PowerShell logging and AMSI.
+--check
+$f = try { (Get-WindowsOptionalFeature -Online -FeatureName MicrosoftWindowsPowerShellV2Root -ErrorAction Stop).State } catch { 'Absent' }
+if ($f -eq 'Enabled') { 'FAIL|PowerShell 2.0 enabled' } else { "PASS|$f" }
+--fix
+Disable-WindowsOptionalFeature -Online -FeatureName MicrosoftWindowsPowerShellV2Root -NoRestart | Out-Null
+
+@@ id=llmnr; area=Secure configuration; name=LLMNR name resolution off; severity=low; CIS=DNS Client
+@desc Stops a classic local-network credential capture trick.
+--check
+if ((RegGet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient' 'EnableMulticast') -eq 0) { 'PASS|LLMNR off' } else { 'FAIL|LLMNR on' }
+--fix
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient' 'EnableMulticast' 0
+
+@@ id=lsa; area=Secure configuration; name=LSA protection (RunAsPPL); severity=medium; CIS=MS Security Guide; ISO=A.8.5
+@desc Makes it much harder to dump passwords from memory. Needs a restart.
+--check
+$v = RegGet 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' 'RunAsPPL'
+if ($v -in 1,2) { 'PASS|LSA protection on' } else { 'FAIL|LSA protection off' }
+--fix
+RegSet 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' 'RunAsPPL' 1
+
+@@ id=audit_logon; area=Logging; name=Logon events audited (success and failure); severity=medium; ISO=A.8.15; CIS=Advanced Audit Policy; PCI=10.2.1
+--check
+$r = auditpol /get /subcategory:'{0CCE9215-69AE-11D9-BED3-505054503030}' /r 2>$null | ConvertFrom-Csv
+$s = $r.'Inclusion Setting'
+if ($s -match 'Success and Failure') { 'PASS|success and failure' } else { "FAIL|$s" }
+--fix
+auditpol /set /subcategory:'{0CCE9215-69AE-11D9-BED3-505054503030}' /success:enable /failure:enable
+
+@@ id=sec_log; area=Logging; name=Security event log at least 192 MB; severity=low; ISO=A.8.15; CIS=Event Log; PCI=10.5.1
+--check
+$l = Get-WinEvent -ListLog Security
+$mb = [int]($l.MaximumSizeInBytes/1MB)
+if ($mb -ge 192) { "PASS|$mb MB" } else { "FAIL|$mb MB" }
+--fix
+wevtutil sl Security /ms:201326592
+
+@@ id=time_sync; area=Logging; name=Clock synchronised; severity=low; PCI=10.6.1; ISO=A.8.17
+@desc Accurate time keeps logs usable as evidence.
+--check
+$o = (w32tm /query /status 2>$null) -join ' '
+if ($o -match 'Last Successful Sync Time:\s*([^S]+?)\s+Source') { "PASS|last sync $($matches[1])" } elseif ($o) { 'WARN|time service running, last sync unknown' } else { 'FAIL|Windows Time not running' }
+--fix
+Set-Service W32Time -StartupType Automatic; Start-Service W32Time; w32tm /resync /force
