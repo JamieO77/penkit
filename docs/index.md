@@ -21,8 +21,9 @@ title: PenKit
 ![App Installer](img/install.png)
 
 ### Tune & clean
-- **Sys Optimizer** — 20+ speed/privacy/debloat tweaks with current-state and revert; makes a restore point first.
-- **Sys Cleaner** — measures reclaimable space before deleting.
+- **Sys Optimizer** — 35 speed/privacy/debloat/advanced tweaks with current-state and revert; makes a restore point first.
+- **Sys Cleaner** — measures reclaimable space before deleting: caches, Docker, WSL, logs, Windows.old, deep clean.
+- **Registry** — back up/restore, clear clutter, and a key/value editor.
 - **Console** — CMD/PowerShell with one-click helpers.
 
 ![Console](img/console.png)

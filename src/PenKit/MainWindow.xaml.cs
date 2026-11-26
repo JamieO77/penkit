@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         Section("TUNE & CLEAN");
         Add("optimize", "⚡  Sys Optimizer", () => new TweaksPage(TweaksPage.Mode.Optimizer));
         Add("clean", "✦  Sys Cleaner", () => new CleanerPage());
+        Add("registry", "⊞  Registry", () => new RegistryPage());
         Add("console", "❯_  Console", () => new ConsolePage());
         Section("RUN");
         Add("vm", "▣  VM Loader", () => new VmPage());

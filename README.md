@@ -12,7 +12,8 @@
 | **App Installer** | Grouped app catalogue; install singly, by group, or all. Your own apps install silently; the rest via `winget`. |
 | **Browsers & Portals** | One-click links to your admin portals and SSH hosts; a bookmarks organiser that merges every Chromium browser; extension and SSH-session restore. |
 | **Sys Optimizer** | 20+ speed/privacy/debloat tweaks, each with a current-state readout and a revert. Makes a restore point first. |
-| **Sys Cleaner** | Measures reclaimable space per target before deleting anything. |
+| **Sys Cleaner** | Measures reclaimable space per target before deleting: all caches, Docker, WSL disks, logs, Windows.old, deep clean. |
+| **Registry** | Back up / restore the registry, clear clutter keys, and a simple key/value editor. |
 | **Console** | CMD or PowerShell with one-click helpers (ports, Wi-Fi keys, top processes, winget install, downloads…). |
 | **VM Loader** | Portable QEMU Linux VMs from the pen — headless SSH or full XFCE desktop, provisioned by cloud-init. |
 | **Security Distro** | Boot a live security/rescue ISO (Kali, SystemRescue…) in QEMU, with a command cheatsheet. |

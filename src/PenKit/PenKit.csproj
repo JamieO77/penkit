@@ -11,7 +11,7 @@
     <ApplicationManifest Condition="'$(DevInvoker)' != 'true'">app.manifest</ApplicationManifest>
     <ApplicationManifest Condition="'$(DevInvoker)' == 'true'">app.invoker.manifest</ApplicationManifest>
     <ApplicationIcon>penkit.ico</ApplicationIcon>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <!-- Single self-contained exe so it runs from the pen on any Win10/11 x64 PC with nothing installed -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>

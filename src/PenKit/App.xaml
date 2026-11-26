@@ -12,6 +12,7 @@
     <SolidColorBrush x:Key="Text" Color="#E6E8EB"/>
     <SolidColorBrush x:Key="TextDim" Color="#8B939C"/>
     <SolidColorBrush x:Key="Accent" Color="#2CE5A7"/>
+    <SolidColorBrush x:Key="PrimaryBg" Color="#D98A3D"/>
     <SolidColorBrush x:Key="Blue" Color="#3DA9FC"/>
     <SolidColorBrush x:Key="Amber" Color="#FFB020"/>
     <SolidColorBrush x:Key="Red" Color="#FF5470"/>
@@ -77,9 +78,9 @@
       </Setter>
     </Style>
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Background" Value="{StaticResource Accent}"/>
-      <Setter Property="Foreground" Value="#0F1113"/>
-      <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+      <Setter Property="Background" Value="{StaticResource PrimaryBg}"/>
+      <Setter Property="Foreground" Value="#1A1205"/>
+      <Setter Property="BorderBrush" Value="{StaticResource PrimaryBg}"/>
       <Setter Property="FontWeight" Value="Bold"/>
     </Style>
 

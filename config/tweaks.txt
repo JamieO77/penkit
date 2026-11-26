@@ -224,3 +224,125 @@ Is (-not (Test-Path "$env:SystemDrive\hiberfil.sys"))
 powercfg /hibernate off
 --revert
 powercfg /hibernate on
+
+@@ id=fast_startup; group=Advanced; name=Disable Fast Startup; risk=medium; default=false
+@desc Fixes dual-boot clock issues, locked drives and "restart fixes it but shutdown doesn't". Shutdowns become slightly slower.
+--check
+Is ((RegGet 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled') -eq 0)
+--apply
+RegSet 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' 0
+--revert
+RegSet 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' 1
+
+@@ id=reserved_storage; group=Advanced; name=Turn off Reserved Storage; risk=medium; default=false
+@desc Frees ~7 GB that Windows reserves for updates. Updates may need to free space themselves instead.
+--check
+Is ((& { try { (Get-WindowsReservedStorageState).ReservedStorageState } catch { 'x' } }) -eq 'Disabled')
+--apply
+Set-WindowsReservedStorageState -State Disabled
+--revert
+Set-WindowsReservedStorageState -State Enabled
+
+@@ id=ntfs_lastaccess; group=Advanced; name=Disable NTFS last-access timestamps; risk=low; default=false
+@desc Small disk-performance win: Windows stops updating a "last accessed" time on every file read.
+--check
+Is ((fsutil behavior query disablelastaccess) -match '= 1')
+--apply
+fsutil behavior set disablelastaccess 1
+--revert
+fsutil behavior set disablelastaccess 0
+
+@@ id=mnu_delay; group=Advanced; name=Faster menu show delay; risk=low; default=false
+@desc Menus open with little delay instead of the default ~400 ms.
+--check
+Is ([int](RegGet 'HKCU:\Control Panel\Desktop' 'MenuShowDelay') -le 50)
+--apply
+RegSet 'HKCU:\Control Panel\Desktop' 'MenuShowDelay' '20' 'String'
+--revert
+RegSet 'HKCU:\Control Panel\Desktop' 'MenuShowDelay' '400' 'String'
+
+@@ id=nagle; group=Advanced; name=Disable Nagle's algorithm (lower network latency); risk=medium; default=false
+@desc Can reduce lag in games and remote sessions on a wired connection. Revert if downloads misbehave.
+--check
+$ifs = Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces'
+Is (($ifs | Where-Object { (RegGet $_.PSPath 'TcpAckFrequency') -eq 1 }).Count -gt 0)
+--apply
+Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces' | ForEach-Object { RegSet $_.PSPath 'TcpAckFrequency' 1; RegSet $_.PSPath 'TCPNoDelay' 1 }
+--revert
+Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces' | ForEach-Object { RegDel $_.PSPath 'TcpAckFrequency'; RegDel $_.PSPath 'TCPNoDelay' }
+
+@@ id=power_throttle; group=Advanced; name=Disable power throttling; risk=medium; default=false
+@desc Stops Windows throttling background apps to save power. Uses more battery; helps background compute.
+--check
+Is ((RegGet 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling' 'PowerThrottlingOff') -eq 1)
+--apply
+RegSet 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling' 'PowerThrottlingOff' 1
+--revert
+RegDel 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling' 'PowerThrottlingOff'
+
+@@ id=cortana_off; group=Advanced; name=Disable Cortana; risk=low; default=false
+@desc Turns Cortana off via policy.
+--check
+Is ((RegGet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'AllowCortana') -eq 0)
+--apply
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'AllowCortana' 0
+--revert
+RegDel 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search' 'AllowCortana'
+
+@@ id=edge_preload; group=Advanced; name=Stop Edge preloading & startup boost; risk=low; default=false
+@desc Edge won't quietly run at startup or preload pages in the background.
+--check
+Is ((RegGet 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'StartupBoostEnabled') -eq 0)
+--apply
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'StartupBoostEnabled' 0
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'BackgroundModeEnabled' 0
+--revert
+RegDel 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'StartupBoostEnabled'
+RegDel 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'BackgroundModeEnabled'
+
+@@ id=verbose_status; group=Advanced; name=Verbose startup/shutdown messages; risk=low; default=false
+@desc Shows what Windows is doing at logon/logoff (useful for diagnosing slow sign-ins).
+--check
+Is ((RegGet 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'VerboseStatus') -eq 1)
+--apply
+RegSet 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'VerboseStatus' 1
+--revert
+RegDel 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'VerboseStatus'
+
+@@ id=long_paths; group=Advanced; name=Enable long file paths (>260 chars); risk=low; default=false
+@desc Lets apps use paths longer than 260 characters (helps deep node_modules etc.).
+--check
+Is ((RegGet 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' 'LongPathsEnabled') -eq 1)
+--apply
+RegSet 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' 'LongPathsEnabled' 1
+--revert
+RegSet 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' 'LongPathsEnabled' 0
+
+@@ id=lockscreen_off; group=Advanced; name=Skip the lock screen; risk=low; default=false
+@desc Goes straight to the sign-in prompt instead of the lock-screen image.
+--check
+Is ((RegGet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization' 'NoLockScreen') -eq 1)
+--apply
+RegSet 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization' 'NoLockScreen' 1
+--revert
+RegDel 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization' 'NoLockScreen'
+
+@@ id=clock_seconds; group=Advanced; name=Show seconds in the taskbar clock; risk=low; default=false
+@desc Adds seconds to the system-tray clock (very slightly more CPU).
+--check
+Is ((RegGet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowSecondsInSystemClock') -eq 1)
+--apply
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowSecondsInSystemClock' 1
+--revert
+RegDel 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowSecondsInSystemClock'
+
+@@ id=menu_anim; group=Advanced; name=Disable menu fade/animation; risk=low; default=false
+@desc Snappier menus without fade-in.
+--check
+Is ((RegGet 'HKCU:\Control Panel\Desktop' 'UserPreferencesMask') -ne $null)
+--apply
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ListviewAlphaSelect' 0
+RegSet 'HKCU:\Control Panel\Desktop' 'DragFullWindows' '0' 'String'
+--revert
+RegSet 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ListviewAlphaSelect' 1
+RegSet 'HKCU:\Control Panel\Desktop' 'DragFullWindows' '1' 'String'

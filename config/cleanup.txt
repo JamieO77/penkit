@@ -96,3 +96,102 @@ Wipe @("$env:LOCALAPPDATA\npm-cache","$env:APPDATA\npm-cache","$env:LOCALAPPDATA
 if (Get-Command docker -ErrorAction SilentlyContinue) { $o = (docker system df --format '{{.Reclaimable}}' 2>$null) -join ' '; $t=0; foreach($m in [regex]::Matches($o,'([\d.]+)(GB|MB|kB)')){ $t += [double]$m.Groups[1].Value * $(switch($m.Groups[2].Value){'GB'{1GB}'MB'{1MB}default{1KB}}) }; [int64]$t } else { 0 }
 --apply
 docker system prune -a -f
+
+@@ id=docker_volumes; group=Developer caches; name=Docker unused volumes; risk=high; default=false
+@desc Removes volumes not attached to any container. Can delete database data — be sure.
+--check
+if (Get-Command docker -ErrorAction SilentlyContinue) { $o=(docker system df -v 2>$null); 0 } else { 0 }
+--apply
+docker volume prune -f
+
+@@ id=dev_more; group=Developer caches; name=Yarn, pnpm, Composer, Go, Cargo, Maven caches; risk=low; default=false
+@desc More package-manager caches; re-downloaded when needed.
+--check
+DirSize @("$env:LOCALAPPDATA\Yarn\Cache","$env:LOCALAPPDATA\pnpm-cache","$env:LOCALAPPDATA\pnpm\store","$env:APPDATA\Composer\cache","$env:USERPROFILE\go\pkg\mod\cache","$env:USERPROFILE\.cargo\registry\cache","$env:USERPROFILE\.m2\repository")
+--apply
+Wipe @("$env:LOCALAPPDATA\Yarn\Cache","$env:LOCALAPPDATA\pnpm-cache","$env:APPDATA\Composer\cache","$env:USERPROFILE\.cargo\registry\cache")
+
+@@ id=vs_caches; group=Developer caches; name=Visual Studio / VS Code caches; risk=low; default=false
+@desc Component Model cache, VS backups, and VS Code cached data/extensions logs.
+--check
+DirSize @("$env:LOCALAPPDATA\Microsoft\VisualStudio\*\ComponentModelCache","$env:LOCALAPPDATA\Microsoft\VSCommon","$env:APPDATA\Code\Cache","$env:APPDATA\Code\CachedData","$env:APPDATA\Code\logs")
+--apply
+Wipe @("$env:LOCALAPPDATA\Microsoft\VisualStudio\*\ComponentModelCache","$env:APPDATA\Code\Cache","$env:APPDATA\Code\CachedData","$env:APPDATA\Code\logs")
+
+@@ id=wsl_compact; group=WSL; name=Compact WSL virtual disks; risk=medium; default=false
+@desc WSL disks grow but never shrink. This shuts WSL down and compacts each distro's ext4.vhdx to reclaim freed space.
+--check
+$t=0; Get-ChildItem "$env:LOCALAPPDATA\Packages","$env:LOCALAPPDATA\wsl" -Recurse -Filter 'ext4.vhdx' -ErrorAction SilentlyContinue | ForEach-Object { $t += $_.Length }; [int64]($t*0.25)
+--apply
+wsl --shutdown
+Start-Sleep 3
+Get-ChildItem "$env:LOCALAPPDATA\Packages","$env:LOCALAPPDATA\wsl" -Recurse -Filter 'ext4.vhdx' -ErrorAction SilentlyContinue | ForEach-Object {
+  $p=$_.FullName; "compacting $p"
+  $tmp="$env:TEMP\wslcompact.txt"
+  "select vdisk file=`"$p`"","attach vdisk readonly","compact vdisk","detach vdisk","exit" | Set-Content $tmp
+  diskpart /s $tmp | Out-Null
+}
+'WSL disks compacted'
+
+@@ id=wsl_clean; group=WSL; name=Clear apt/dnf cache inside WSL distros; risk=low; default=false
+@desc Runs the package-manager clean inside each running-capable WSL distro.
+--check
+if (Get-Command wsl -ErrorAction SilentlyContinue) { 0 } else { 0 }
+--apply
+wsl -l -q | ForEach-Object { $d=$_.Trim(); if($d){ "cleaning $d"; wsl -d $d -u root -- sh -c 'apt-get clean 2>/dev/null; rm -rf /var/cache/apt/archives/*.deb /tmp/* 2>/dev/null; dnf clean all 2>/dev/null; true' } }
+'WSL caches cleared'
+
+@@ id=store_cache; group=Windows; name=Microsoft Store cache; risk=low; default=false
+@desc Resets the Store download cache (wsreset).
+--check
+DirSize @("$env:LOCALAPPDATA\Packages\Microsoft.WindowsStore_8wekyb3d8bbwe\LocalCache")
+--apply
+Start-Process wsreset.exe -ArgumentList '-i' -WindowStyle Hidden; Start-Sleep 2; 'store cache reset'
+
+@@ id=font_cache; group=Windows; name=Font cache; risk=low; default=false
+@desc Rebuilt automatically; fixes font rendering glitches.
+--check
+DirSize @("$env:windir\ServiceProfiles\LocalService\AppData\Local\FontCache")
+--apply
+Stop-Service FontCache -Force -ErrorAction SilentlyContinue
+Wipe @("$env:windir\ServiceProfiles\LocalService\AppData\Local\FontCache")
+Start-Service FontCache -ErrorAction SilentlyContinue
+
+@@ id=logs; group=Windows; name=Old log files (CBS, DISM, Panther, setup); risk=low; default=false
+@desc Windows servicing and setup logs. Safe to remove once the PC is stable.
+--check
+DirSize @("$env:windir\Logs\CBS","$env:windir\Logs\DISM","$env:windir\Panther","$env:windir\inf\setupapi*.log","$env:windir\Logs\MoSetup")
+--apply
+Wipe @("$env:windir\Logs\CBS","$env:windir\Logs\DISM","$env:windir\Panther","$env:windir\Logs\MoSetup")
+
+@@ id=eventlogs; group=Windows; name=Clear Windows event logs; risk=medium; default=false
+@desc Clears all event logs. Do NOT do this if you're investigating a problem or keeping an audit trail.
+--check
+$t=0; wevtutil el | ForEach-Object { try { $t += [int64](wevtutil gli "$_" 2>$null | Select-String 'fileSize' | ForEach-Object { ($_ -split ':')[1].Trim() }) } catch {} }; [int64]$t
+--apply
+wevtutil el | ForEach-Object { wevtutil cl "$_" 2>$null }; 'event logs cleared'
+
+@@ id=windows_old; group=Full system; name=Previous Windows installation (Windows.old); risk=high; default=false
+@desc Frees many GB after a Windows upgrade. You can no longer roll back to the old version afterwards.
+--check
+DirSize @("$env:SystemDrive\Windows.old")
+--apply
+Start-Process cmd.exe -ArgumentList '/c takeown /f %SystemDrive%\Windows.old\* /r /d y & icacls %SystemDrive%\Windows.old\*.* /T /grant administrators:F & rd /s /q %SystemDrive%\Windows.old' -Wait -WindowStyle Hidden
+'Windows.old removed'
+
+@@ id=cleanmgr_full; group=Full system; name=Deep clean (Windows Disk Cleanup, all handlers); risk=medium; default=false
+@desc Runs Windows' own cleanup across every category (updates, logs, thumbnails, delivery optimisation, old chkdsk files…). Can take a while.
+--check
+0
+--apply
+$k='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches'
+Get-ChildItem $k | ForEach-Object { New-ItemProperty -Path $_.PSPath -Name StateFlags0099 -Value 2 -PropertyType DWord -Force | Out-Null }
+Start-Process cleanmgr.exe -ArgumentList '/sagerun:99' -Wait
+'deep clean finished'
+
+@@ id=reset_base; group=Full system; name=Reset component store to minimum (DISM /ResetBase); risk=high; default=false
+@desc Deepest WinSxS cleanup. All existing updates become permanent (cannot be uninstalled). Several minutes.
+--check
+0
+--apply
+dism /Online /Cleanup-Image /StartComponentCleanup /ResetBase

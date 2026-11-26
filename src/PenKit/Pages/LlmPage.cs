@@ -37,15 +37,27 @@ public sealed class LlmPage : ContentControl
         StyleBox(_pull); _pull.Width = 220; _pull.ToolTip = "e.g. llama3.2  ·  qwen2.5:3b  ·  phi3.5";
 
         var root = new DockPanel();
-        var head = UI.Header("Portable LLM", "Run a local model on demand — no internet needed once a model is downloaded. Uses your GPU if it can, otherwise CPU (slower).",
+        var head = UI.Header("Portable LLM", "Run a local model on demand. It only runs when you press Send — nothing loads automatically. No internet needed once a model is downloaded; uses your GPU if it can, else CPU.",
             UI.Btn("Refresh", () => _ = Load(), primary: true));
         DockPanel.SetDock(head, Dock.Top); root.Children.Add(head);
 
-        var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+        var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
         bar.Children.Add(UI.Col(UI.Label("Model"), new Border { Height = 4 }, _model).M(0, 0, 16, 8));
-        bar.Children.Add(UI.Col(UI.Label("Pull a model"), new Border { Height = 4 }, UI.Row(_pull, UI.Btn("Download", () => _ = Pull()).M(8, 0, 0, 0))).M(0, 0, 16, 8));
+        bar.Children.Add(UI.Col(UI.Label("Pull any model"), new Border { Height = 4 }, UI.Row(_pull, UI.Btn("Download", () => _ = Pull()).M(8, 0, 0, 0))).M(0, 0, 16, 8));
         DockPanel.SetDock(bar, Dock.Top); root.Children.Add(bar);
-        DockPanel.SetDock(_status, Dock.Top); _status.Margin = new Thickness(0, 0, 0, 10); root.Children.Add(_status);
+
+        // One-click small models — download on demand, run only when you press Send.
+        var quick = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+        quick.Children.Add(UI.Label("quick get:  "));
+        foreach (var (label, id) in new[] { ("Llama 3.2 1B (~1.3 GB)", "llama3.2:1b"), ("Qwen2.5 3B (~2 GB)", "qwen2.5:3b"), ("Phi-3.5 (~2.2 GB)", "phi3.5"), ("Gemma2 2B (~1.6 GB)", "gemma2:2b"), ("Dolphin-Llama3 8B (~4.7 GB)", "dolphin-llama3") })
+        {
+            var b = new Button { Content = label, Margin = new Thickness(0, 0, 6, 6), FontSize = 11.5, Padding = new Thickness(9, 4, 9, 4) };
+            b.Click += (_, _) => { _pull.Text = id; _ = Pull(); };
+            quick.Children.Add(b);
+        }
+        DockPanel.SetDock(quick, Dock.Top); root.Children.Add(quick);
+
+        DockPanel.SetDock(_status, Dock.Top); _status.Margin = new Thickness(0, 2, 0, 10); root.Children.Add(_status);
 
         var inputRow = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
         var send = UI.Btn("Send  (Ctrl+Enter)", () => _ = Send(), primary: true);
