@@ -1,28 +1,30 @@
 # PenKit
 
-**A portable Windows admin console that runs from a USB pen.** One self-contained app to install your apps, tune and clean Windows 11, run Linux VMs and security distros, check security and antivirus, recover accounts, back up folders, run a local LLM, and troubleshoot a PC — with nothing to install on the host.
+I kept rebuilding Windows machines and doing the same boring setup every single time, so I built this to do it for me. It's one app that runs straight off a USB stick. Plug it in, open it, and it'll install my apps, tidy up Windows, run a Linux VM or a rescue distro, check the machine over, back stuff up, whatever I need at the time. Nothing gets installed on the PC you plug it into.
+
+It's a self-contained .NET app, so it runs on pretty much any Windows 10/11 (64-bit) box with nothing else set up first.
 
 ![Overview](docs/img/overview.png)
 
-## Highlights
+## What's on it
 
-| Page | What it does |
-|------|--------------|
-| **Overview** | Live system readout (disk, firewall, Defender, BitLocker, errors, VM acceleration) and a tile per module. |
-| **App Installer** | Grouped app catalogue; install singly, by group, or all. Your own apps install silently; the rest via `winget`. |
-| **Browsers & Portals** | One-click links to your admin portals and SSH hosts; a bookmarks organiser that merges every Chromium browser; extension and SSH-session restore. |
-| **Sys Optimizer** | 20+ speed/privacy/debloat tweaks, each with a current-state readout and a revert. Makes a restore point first. |
-| **Sys Cleaner** | Measures reclaimable space per target before deleting: all caches, Docker, WSL disks, logs, Windows.old, deep clean. |
-| **Registry** | Back up / restore the registry, clear clutter keys, and a simple key/value editor. |
-| **Console** | CMD or PowerShell with one-click helpers (ports, Wi-Fi keys, top processes, winget install, downloads…). |
-| **VM Loader** | Portable QEMU Linux VMs from the pen — headless SSH or full XFCE desktop, provisioned by cloud-init. |
-| **Security Distro** | Boot a live security/rescue ISO (Kali, SystemRescue…) in QEMU, with a command cheatsheet. |
-| **Portable LLM** | Run a local model on demand via Ollama — no internet once downloaded. |
-| **Security Checker** | Audits Windows against Cyber Essentials, ISO 27001, CIS Windows 11 and PCI DSS profiles; one-click fixes; HTML report. |
-| **AV Checker** | Microsoft Defender status, registered products, threat history, quick/full/offline scans. |
-| **Recovery** | Local-account reset/enable/admin, BitLocker-key + driver + product-key export, restore points, boot-to-WinRE. |
-| **Backup & Clone** | Mirror or archive selected folders, with optional AES-256 password (via 7-Zip). |
-| **Troubleshooter** | Health, repair tools (SFC/DISM/network reset…), error-log summary, and outdated-app updates — on tabs. |
+Everything's split into pages down the left:
+
+- **Overview** — quick health read on the machine, and a shortcut into every tool.
+- **App Installer** — all my apps grouped up. Tick what I want, or a whole group, or just hit install-all. My own apps install silently off the stick, everything else comes through winget.
+- **Browsers & Portals** — one-click links to my servers and admin pages, a bookmarks organiser that pulls every browser together, and a way to copy my extensions and SSH sessions onto a new machine.
+- **Sys Optimizer** — a big pile of Windows tweaks for speed, privacy and getting rid of the junk. Each one tells me if it's already on and can be undone. Makes a restore point before it touches anything.
+- **Sys Cleaner** — shows me how much each thing will free up before it deletes a single file. Temp files, browser and dev caches, Docker, WSL disks, Windows.old, all of it.
+- **Registry** — back up and restore the registry, clear out the usual clutter, and a basic key editor.
+- **Console** — CMD or PowerShell with a load of one-click shortcuts for the stuff I always end up typing out.
+- **VM Loader** — spins up a Linux VM straight off the stick with QEMU, either headless over SSH or a full desktop window.
+- **Security Distro** — boots a live security or rescue ISO (Kali, SystemRescue, that sort of thing) with a cheatsheet of handy commands.
+- **Portable LLM** — runs a local model on demand through Ollama. It only fires up when I actually ask it to, never in the background.
+- **Security Checker** — checks the machine against Cyber Essentials, ISO 27001, CIS and PCI DSS, fixes what it safely can, and gives me a report.
+- **AV Checker** — Defender status, what security software is installed, threat history, and runs the scans.
+- **Recovery** — reset or make local accounts when I'm locked out, back up my BitLocker keys and drivers, restore points, boot into the recovery environment.
+- **Backup & Clone** — pick some folders and either mirror them or zip them up, with a password on the zip if I want one.
+- **Troubleshooter** — errors, crashes, dodgy hardware and services, outdated apps, and the repair tools to fix them.
 
 <p align="center">
   <img src="docs/img/install.png" width="32%"/>
@@ -30,38 +32,37 @@
   <img src="docs/img/trouble.png" width="32%"/>
 </p>
 
-## Download & run
+## Getting it
 
-1. Grab `PenKit.exe` from the [latest release](../../releases/latest).
-2. Copy it (and the `config/` folder) to the root of a USB pen; label the pen `PENKIT`.
-3. Double-click `PenKit.exe`. It asks for administrator rights and needs nothing installed on the host (Windows 10/11 x64, self-contained).
+Grab PenKit.exe from the [latest release](../../releases/latest), drop it and the `config` folder onto a USB stick, and name the stick PENKIT. Double-click it, let it have admin, done. Nothing to install (Windows 10/11, 64-bit).
 
-> **Autorun:** Windows 11 blocks programs from auto-starting off a USB drive. `tools/install-usb-helper.ps1` registers a per-user task that opens PenKit when the labelled pen is inserted — run it once on PCs you own.
+Worth knowing: Windows 11 flat out won't auto-run a program off a USB stick, there's no way around that. There's a little helper in `tools/` that opens PenKit when I plug the stick into my own machines, but I have to run it once on each PC.
 
-## Build from source
+## Building it yourself
 
-Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), then:
 
 ```powershell
 cd src/PenKit
 dotnet publish -c Release -o out
-# out/PenKit.exe is a single self-contained executable
 ```
 
-## Configure
+That spits out a single `PenKit.exe`.
 
-Everything is data-driven under `config/` — edit the text files, no rebuild needed:
+## Changing stuff
 
-- `catalog.json` — the App Installer catalogue (`winget` ids or local installers).
-- `tweaks.txt`, `cleanup.txt` — Sys Optimizer / Sys Cleaner entries (id + description + check/apply/revert scripts).
-- `security.txt` — Security Checker controls, tagged by standard.
-- `vm.json` — VM Loader machines.
-- `portals.json` — your portals (copy `portals.sample.json`; the real file is git-ignored so your hosts stay private).
+The `config` folder is all plain text, so no rebuild needed to tweak it:
 
-## Privacy
+- `catalog.json` — what shows up in the App Installer (winget ids or local installers)
+- `tweaks.txt` / `cleanup.txt` — the optimizer and cleaner entries
+- `security.txt` — the security checks
+- `vm.json` — the VMs
+- `portals.json` — my servers and links. Copy `portals.sample.json` to make your own; the real one's gitignored so my hosts stay off GitHub.
 
-PenKit keeps what it captures (bookmarks, SSH sessions, BitLocker keys, inventory) **on the pen only** — nothing leaves the machine. Those folders are git-ignored and never part of this repo.
+## On privacy
+
+Anything PenKit pulls off a machine — bookmarks, SSH sessions, BitLocker keys, whatever — stays on the stick. It doesn't phone home and none of it is in this repo.
 
 ## Licence
 
-See [LICENSE](LICENSE).
+MIT. Do what you want with it. [LICENSE](LICENSE).

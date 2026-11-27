@@ -5,53 +5,51 @@ title: PenKit
 
 # PenKit
 
-**A portable Windows admin console that runs from a USB pen.** One self-contained app — install apps, tune and clean Windows 11, run Linux VMs and security distros, audit security, check antivirus, recover accounts, back up folders, run a local LLM, and troubleshoot — with nothing to install on the host.
+I kept rebuilding Windows machines and doing the same boring setup every time, so I built this to do it for me. One app, runs straight off a USB stick. It installs my apps, tidies up Windows, runs a Linux VM or a rescue distro, checks the machine over, backs stuff up, whatever I need. Nothing gets installed on the PC you plug it into.
 
-[**⬇ Download the latest PenKit.exe**](https://github.com/JamieO77/penkit/releases/latest)
+[**Download the latest PenKit.exe**](https://github.com/JamieO77/penkit/releases/latest)
 
 ![Overview](img/overview.png)
 
-## Pages
+## What's on it
 
-### Install & set up
-- **Overview** — live system readout and a tile per module.
-- **App Installer** — grouped catalogue; install singly, by group or all. Own apps install silently, the rest via `winget`.
-- **Browsers & Portals** — one-click portal/SSH links, a bookmarks organiser that merges every browser, extension & session restore.
+**Install and set up**
+- **Overview** — quick health read and a shortcut into every tool.
+- **App Installer** — my apps grouped up; tick one, a group, or the lot. Mine install off the stick, the rest via winget.
+- **Browsers & Portals** — links to my servers and admin pages, a bookmarks organiser across every browser, and extension/SSH-session copying.
 
 ![App Installer](img/install.png)
 
-### Tune & clean
-- **Sys Optimizer** — 35 speed/privacy/debloat/advanced tweaks with current-state and revert; makes a restore point first.
-- **Sys Cleaner** — measures reclaimable space before deleting: caches, Docker, WSL, logs, Windows.old, deep clean.
-- **Registry** — back up/restore, clear clutter, and a key/value editor.
-- **Console** — CMD/PowerShell with one-click helpers.
+**Tune and clean**
+- **Sys Optimizer** — a pile of speed/privacy/debloat tweaks, each undoable, with a restore point first.
+- **Sys Cleaner** — tells me how much each thing frees before it deletes anything (temp, caches, Docker, WSL, Windows.old).
+- **Registry** — back up, restore, clear clutter, basic editor.
+- **Console** — CMD/PowerShell with a load of one-click shortcuts.
 
 ![Console](img/console.png)
 
-### Run
-- **VM Loader** — portable QEMU Linux VMs from the pen (SSH or XFCE desktop), provisioned by cloud-init.
-- **Security Distro** — boot a live security/rescue ISO (Kali, SystemRescue…) with a command cheatsheet.
-- **Portable LLM** — run a local model on demand via Ollama.
+**Run**
+- **VM Loader** — Linux VM off the stick with QEMU, SSH or full desktop.
+- **Security Distro** — boots a live security/rescue ISO with a command cheatsheet.
+- **Portable LLM** — a local model on demand through Ollama, only when I ask.
 
 ![Security Distro](img/secdistro.png)
 
-### Protect & recover
-- **Security Checker** — audits against Cyber Essentials, ISO 27001, CIS Windows 11 and PCI DSS; one-click fixes; HTML report.
-- **AV Checker** — Defender status, products, threat history, quick/full/offline scans.
-- **Recovery** — local-account reset/enable/admin, BitLocker-key/driver/product-key export, restore points, boot-to-recovery.
-- **Backup & Clone** — mirror or archive folders with optional AES-256 password.
+**Protect and recover**
+- **Security Checker** — checks against Cyber Essentials, ISO 27001, CIS and PCI DSS, fixes what it can, gives a report.
+- **AV Checker** — Defender status, installed security software, threats, scans.
+- **Recovery** — reset or make local accounts, back up BitLocker keys and drivers, restore points, boot to recovery.
+- **Backup & Clone** — mirror or zip folders, password on the zip if I want one.
 
 ![Security Checker](img/security.png)
 
-### Diagnose
-- **Troubleshooter** — health, repair tools, error-log summary and outdated-app updates, on tabs.
+**Diagnose**
+- **Troubleshooter** — errors, crashes, bad hardware, outdated apps, and the tools to fix them.
 
 ![Troubleshooter](img/trouble.png)
 
-## Run it
+## Running it
 
-1. Download `PenKit.exe` from [Releases](https://github.com/JamieO77/penkit/releases/latest).
-2. Copy it and the `config/` folder to a USB pen labelled `PENKIT`.
-3. Double-click it — it elevates and needs nothing installed on the host (Windows 10/11 x64).
+Grab `PenKit.exe` from [Releases](https://github.com/JamieO77/penkit/releases/latest), drop it and the `config` folder on a USB stick, call the stick PENKIT, double-click it. It asks for admin and that's it (Windows 10/11, 64-bit).
 
-Source, build instructions and configuration are in the [repository](https://github.com/JamieO77/penkit).
+Source and build notes are in the [repo](https://github.com/JamieO77/penkit).
